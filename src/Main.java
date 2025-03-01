@@ -1,13 +1,20 @@
 import org.antlr.v4.runtime.*;
 import org.antlr.v4.runtime.CharStreams;
 import java.io.IOException;
-import java.util.自定义错误监听器;
+import java.util.List;
 
-// List
+// 自定义错误监听器
 class MyErrorListener extends BaseErrorListener {
+    private boolean hasError = false;
+
     @Override
     public void syntaxError(Recognizer<?, ?> recognizer, Object offendingSymbol, int line, int charPositionInLine, String msg, RecognitionException e) {
         System.err.println("Error type A at Line " + line + ": " + msg);
+        hasError = true;
+    }
+
+    public boolean hasError() {
+        return hasError;
     }
 }
 
@@ -26,11 +33,11 @@ public class Main {
         MyErrorListener myErrorListener = new MyErrorListener();
         sysYLexer.addErrorListener(myErrorListener);
 
-        // 获取所有token
+        // 获取所有 token
         List<? extends Token> myTokens = sysYLexer.getAllTokens();
 
         // 检查是否有错误信息
-        if (sysYLexer.getNumberOfSyntaxErrors() > 0) {
+        if (myErrorListener.hasError()) {
             // 已经在自定义错误监听器中输出错误信息
         } else {
             for (Token t : myTokens) {
