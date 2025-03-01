@@ -1,0 +1,5 @@
+int a = 1;
+int num = 0x11
+void num(){
+ if(num == 1);
+}
