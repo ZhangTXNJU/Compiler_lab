@@ -1,0 +1,70 @@
+import org.antlr.v4.runtime.tree.*;
+
+public class CodeFormatter extends SysYParserBaseVisitor<Void> {
+    private int indentLevel = 0;
+
+    @Override
+    public Void visitProgram(SysYParser.ProgramContext ctx) {
+        visitChildren(ctx);
+        return null;
+    }
+
+    @Override
+    public Void visitBlock(SysYParser.BlockContext ctx) {
+        System.out.println("{");
+        indentLevel++;
+        visitChildren(ctx);
+        indentLevel--;
+        printIndent();
+        System.out.println("}");
+        return null;
+    }
+
+    @Override
+    public Void visitStmt(SysYParser.StmtContext ctx) {
+        printIndent();
+        if (ctx.lVal() != null) {
+            visit(ctx.lVal());
+            System.out.print(" = ");
+            visit(ctx.exp());
+            System.out.println(";");
+        } else if (ctx.IF() != null) {
+            System.out.print("if (");
+            visit(ctx.cond());
+            System.out.println(") ");
+            visit(ctx.stmt(0));
+            if (ctx.ELSE() != null) {
+                printIndent();
+                System.out.print("else ");
+                visit(ctx.stmt(1));
+            }
+        } else if (ctx.WHILE() != null) {
+            System.out.print("while (");
+            visit(ctx.cond());
+            System.out.println(") ");
+            visit(ctx.stmt(0));
+        } else if (ctx.BREAK() != null) {
+            System.out.println("break;");
+        } else if (ctx.CONTINUE() != null) {
+            System.out.println("continue;");
+        } else if (ctx.RETURN() != null) {
+            System.out.print("return");
+            if (ctx.exp() != null) {
+                System.out.print(" ");
+                visit(ctx.exp());
+            }
+            System.out.println(";");
+        } else if (ctx.block() != null) {
+            visit(ctx.block());
+        } else if (ctx.SEMICOLON() != null) {
+            System.out.println(";");
+        }
+        return null;
+    }
+
+    private void printIndent() {
+        for (int i = 0; i < indentLevel; i++) {
+            System.out.print("    ");
+        }
+    }
+}

@@ -1,15 +1,14 @@
 import org.antlr.v4.runtime.*;
-import org.antlr.v4.runtime.CharStreams;
-import java.io.IOException;
-import java.util.List;
+import org.antlr.v4.runtime.tree.*;
 
-// 自定义错误监听器
+import java.io.IOException;
+
 class MyErrorListener extends BaseErrorListener {
     private boolean hasError = false;
 
     @Override
     public void syntaxError(Recognizer<?, ?> recognizer, Object offendingSymbol, int line, int charPositionInLine, String msg, RecognitionException e) {
-        System.err.println("Error type A at Line " + line + ": " + msg);
+        System.out.println("Error type B at Line " + line + ": " + msg);
         hasError = true;
     }
 
@@ -26,36 +25,21 @@ public class Main {
         }
         String source = args[0];
         CharStream input = CharStreams.fromFileName(source);
-        SysYLexer sysYLexer = new SysYLexer(input);
+        SysYLexer lexer = new SysYLexer(input);
+        CommonTokenStream tokens = new CommonTokenStream(lexer);
+        SysYParser parser = new SysYParser(tokens);
 
         // 移除默认的错误监听器，添加自定义的错误监听器
-        sysYLexer.removeErrorListeners();
-        MyErrorListener myErrorListener = new MyErrorListener();
-        sysYLexer.addErrorListener(myErrorListener);
+        parser.removeErrorListeners();
+        MyErrorListener errorListener = new MyErrorListener();
+        parser.addErrorListener(errorListener);
 
-        // 获取所有 token
-        List<? extends Token> myTokens = sysYLexer.getAllTokens();
+        ParseTree tree = parser.program();
 
-        // 检查是否有错误信息
-        if (myErrorListener.hasError()) {
-            // 已经在自定义错误监听器中输出错误信息
-        } else {
-            for (Token t : myTokens) {
-                printSysYTokenInformation(t);
-            }
+        if (!errorListener.hasError()) {
+            // 如果没有语法错误，进行代码格式化
+            CodeFormatter formatter = new CodeFormatter();
+            formatter.visit(tree);
         }
-    }
-
-    private static void printSysYTokenInformation(Token t) {
-        String tokenType = SysYLexer.VOCABULARY.getSymbolicName(t.getType());
-        String tokenText = t.getText();
-        if (tokenType.equals("INTEGER_CONST")) {
-            if (tokenText.startsWith("0x") || tokenText.startsWith("0X")) {
-                tokenText = Integer.parseInt(tokenText.substring(2), 16) + "";
-            } else if (tokenText.startsWith("0") && tokenText.length() > 1) {
-                tokenText = Integer.parseInt(tokenText, 8) + "";
-            }
-        }
-        System.err.println(tokenType + " " + tokenText + " at Line " + t.getLine() + ".");
     }
 }
