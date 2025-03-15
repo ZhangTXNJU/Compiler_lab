@@ -62,6 +62,62 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         return null;
     }
 
+    @Override
+    public Void visitDecl(SysYParser.DeclContext ctx) {
+        printIndent();
+        visitChildren(ctx);
+        System.out.println();
+        return null;
+    }
+
+    @Override
+    public Void visitVarDef(SysYParser.VarDefContext ctx) {
+        System.out.print(ctx.IDENT().getText());
+        if (ctx.L_BRACKT() != null) {
+            for (int i = 0; i < ctx.L_BRACKT().size(); i++) {
+                System.out.print("[");
+                visit(ctx.constExp(i));
+                System.out.print("]");
+            }
+        }
+        if (ctx.ASSIGN() != null) {
+            System.out.print(" = ");
+            visit(ctx.initVal());
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitConstDef(SysYParser.ConstDefContext ctx) {
+        System.out.print(ctx.IDENT().getText());
+        if (ctx.L_BRACKT() != null) {
+            for (int i = 0; i < ctx.L_BRACKT().size(); i++) {
+                System.out.print("[");
+                visit(ctx.constExp(i));
+                System.out.print("]");
+            }
+        }
+        System.out.print(" = ");
+        visit(ctx.constInitVal());
+        return null;
+    }
+
+    @Override
+    public Void visitFuncDef(SysYParser.FuncDefContext ctx) {
+        printIndent();
+        System.out.print(ctx.funcType().getText() + " " + ctx.IDENT().getText() + "(");
+        if (ctx.funcFParams() != null) {
+            visit(ctx.funcFParams());
+        }
+        System.out.println(") {");
+        indentLevel++;
+        visit(ctx.block());
+        indentLevel--;
+        printIndent();
+        System.out.println("}");
+        return null;
+    }
+
     private void printIndent() {
         for (int i = 0; i < indentLevel; i++) {
             System.out.print("    ");
