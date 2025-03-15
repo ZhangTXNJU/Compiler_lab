@@ -1,0 +1,5 @@
+INT int at Line 1.
+IDENT a at Line 1.
+ASSIGN = at Line 1.
+INTEGER_CONST 6 at Line 1.
+SEMICOLON ; at Line 1.
