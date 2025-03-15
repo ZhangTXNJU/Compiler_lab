@@ -116,7 +116,11 @@ unaryOp
    ;
 
 funcRParams
-   : exp (COMMA exp)*
+   : param (COMMA param)*
+   ;
+
+param
+   : exp
    ;
 
 constExp
