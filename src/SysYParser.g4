@@ -1,8 +1,7 @@
 parser grammar SysYParser;
 
 options {
-    tokenVocab = SysYLexer; // 指定词法分析器
-
+    tokenVocab = SysYLexer;
 }
 
 program
@@ -13,12 +12,82 @@ compUnit
    : (funcDef | decl)+ EOF
    ;
 
-// 改写 exp 和 cond 为左递归形式
+decl
+   : constDecl
+   | varDecl
+   ;
+
+constDecl
+   : 'const' bType constDef (',' constDef)* ';'
+   ;
+
+varDecl
+   : bType varDef (',' varDef)* ';'
+   ;
+
+constDef
+   : IDENT ('[' constExp ']')* '=' constInitVal
+   ;
+
+varDef
+   : IDENT ('[' constExp ']')* ('=' initVal)?
+   ;
+
+constInitVal
+   : constExp
+   | '{' constInitVal (',' constInitVal)* '}'
+   ;
+
+initVal
+   : exp
+   | '{' initVal (',' initVal)* '}'
+   ;
+
+bType
+   : 'int'
+   ;
+
+funcDef
+   : funcType IDENT '(' funcFParams? ')' block
+   ;
+
+funcType
+   : 'void'
+   | 'int'
+   ;
+
+funcFParams
+   : funcFParam (',' funcFParam)*
+   ;
+
+funcFParam
+   : bType IDENT ('[' ']')*
+   ;
+
+block
+   : '{' blockItem* '}'
+   ;
+
+blockItem
+   : decl
+   | stmt
+   ;
+
+stmt
+   : lVal '=' exp ';'
+   | 'if' '(' cond ')' stmt ('else' stmt)?
+   | 'while' '(' cond ')' stmt
+   | 'break' ';'
+   | 'continue' ';'
+   | 'return' exp? ';'
+   | block
+   | ';'
+   ;
+
 exp
-   : L_PAREN exp R_PAREN
-   | lVal
+   : lVal
    | number
-   | IDENT L_PAREN funcRParams? R_PAREN
+   | IDENT '(' funcRParams? ')'
    | unaryOp exp
    | exp (MUL | DIV | MOD) exp
    | exp (PLUS | MINUS) exp
@@ -33,7 +102,7 @@ cond
    ;
 
 lVal
-   : IDENT (L_BRACKT exp R_BRACKT)*
+   : IDENT ('[' exp ']')*
    ;
 
 number
@@ -47,80 +116,9 @@ unaryOp
    ;
 
 funcRParams
-   : param (COMMA param)*
-   ;
-
-param
-   : exp
+   : exp (COMMA exp)*
    ;
 
 constExp
    : exp
-   ;
-
-// 其他语法单元定义，根据 SysY 语言定义补充
-funcDef
-   : funcType IDENT L_PAREN funcFParams? R_PAREN block
-   ;
-
-funcType
-   : INT
-   | VOID
-   ;
-
-funcFParams
-   : funcFParam (COMMA funcFParam)*
-   ;
-
-funcFParam
-   : INT IDENT (L_BRACKT R_BRACKT)?
-   ;
-
-decl
-   : constDecl
-   | varDecl
-   ;
-
-constDecl
-   : CONST INT constDef (COMMA constDef)* SEMICOLON
-   ;
-
-constDef
-   : IDENT (L_BRACKT constExp R_BRACKT)* ASSIGN constInitVal
-   ;
-
-constInitVal
-   : constExp
-   | L_BRACE (constInitVal (COMMA constInitVal)*)? R_BRACE
-   ;
-
-varDecl
-   : INT varDef (COMMA varDef)* SEMICOLON
-   ;
-
-varDef
-   : IDENT (L_BRACKT constExp R_BRACKT)* (ASSIGN initVal)?
-   ;
-
-initVal
-   : exp
-   | L_BRACE (initVal (COMMA initVal)*)? R_BRACE
-   ;
-
-block
-   : L_BRACE blockItem* R_BRACE
-   ;
-
-blockItem
-   : decl
-   | stmt
-   ;
-
-stmt
-   : lVal ASSIGN exp SEMICOLON
-   | exp? SEMICOLON
-   | block
-   | IF L_PAREN cond R_PAREN stmt (ELSE stmt)?
-   | WHILE L_PAREN cond R_PAREN stmt
-   | RETURN exp? SEMICOLON
    ;
