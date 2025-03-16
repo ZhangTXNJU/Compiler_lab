@@ -181,24 +181,6 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         return null;
     }
 
-    //   @Override
-//    public Void visitExp(SysYParser.ExpContext ctx) {
-//        if (ctx.getChildCount() == 3 && ctx.getChild(0).getText().equals("(")) {
-//            System.out.print("(");
-//            visit(ctx.getChild(1));
-//            System.out.print(")");
-//        } else if (ctx.unaryOp() != null) {
-//            System.out.print(ctx.unaryOp().getText());
-//            visit(ctx.exp());
-//        } else if (ctx.getChildCount() == 3 && isBinaryOperator(ctx.getChild(1).getText())) {
-//            visit(ctx.getChild(0));
-//            System.out.print(" " + ctx.getChild(1).getText() + " ");
-//            visit(ctx.getChild(2));
-//        } else {
-//            super.visitExp(ctx);
-//        }
-//        return null;
-//    }
     @Override
     public Void visitExp(SysYParser.ExpContext ctx) {
         if (ctx.getChildCount() == 3 && ctx.getChild(0).getText().equals("(")) {
