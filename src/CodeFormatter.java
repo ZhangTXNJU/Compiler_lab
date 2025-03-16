@@ -51,7 +51,6 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
 
             printWithIndent(" {");
         } else {
-            System.out.println();
             printWithIndent("{");
         }
         System.out.println();
@@ -63,13 +62,14 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         indentLevel--;
         //System.out.println();
         printWithIndent("}");
+        System.out.println();
         needIndent = true;
         return null;
     }
 
     @Override
     public Void visitStmt(SysYParser.StmtContext ctx) {
-        printWithIndent("");
+    //    printWithIndent("");
         if (ctx.IF() != null) {
             printWithIndent("if (");
             visit(ctx.cond());
@@ -190,13 +190,13 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             printWithIndent(" = ");
             visit(ctx.initVal());
         }
-        printWithIndent(";");
+  //      printWithIndent(";");
         return null;
     }
 
     @Override
     public Void visitConstDef(SysYParser.ConstDefContext ctx) {
-        printWithIndent("const int ");
+        //printWithIndent("const int ");
         printWithIndent(ctx.IDENT().getText());
         if (ctx.L_BRACKT() != null) {
             for (int i = 0; i < ctx.L_BRACKT().size(); i++) {
@@ -207,7 +207,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         }
         printWithIndent(" = ");
         visit(ctx.constInitVal());
-        printWithIndent(";");
+        //printWithIndent(";");
         return null;
     }
 
@@ -237,6 +237,29 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         return null;
     }
 
+    //@Override
+//    public Void visitExp(SysYParser.ExpContext ctx) {
+//        if (ctx.getChildCount() == 3 && ctx.getChild(0).getText().equals("(")) {
+//            printWithIndent("(");
+//            visit(ctx.getChild(1));
+//            printWithIndent(")");
+//        } else if (ctx.unaryOp() != null) {
+//            printWithIndent(ctx.unaryOp().getText());
+//            java.util.List<SysYParser.ExpContext> expList = ctx.exp();
+//            if (expList != null && !expList.isEmpty()) {
+//                for (SysYParser.ExpContext exp : expList) {
+//                    visit(exp);
+//                }
+//            }
+//        } else if (ctx.getChildCount() == 3 && isBinaryOperator(ctx.getChild(1).getText())) {
+//            visit(ctx.getChild(0));
+//            printWithIndent(" " + ctx.getChild(1).getText() + " ");
+//            visit(ctx.getChild(2));
+//        } else {
+//            super.visitExp(ctx);
+//        }
+//        return null;
+//    }
     @Override
     public Void visitExp(SysYParser.ExpContext ctx) {
         if (ctx.getChildCount() == 3 && ctx.getChild(0).getText().equals("(")) {
@@ -255,12 +278,19 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             visit(ctx.getChild(0));
             printWithIndent(" " + ctx.getChild(1).getText() + " ");
             visit(ctx.getChild(2));
+        } else if (ctx.IDENT() != null && ctx.L_PAREN() != null && ctx.R_PAREN() != null) {
+            String identifier = ctx.IDENT().getText();
+            printWithIndent(identifier);
+            printWithIndent("(");
+            if (ctx.funcRParams() != null) {
+                visit(ctx.funcRParams());
+            }
+            printWithIndent(")");
         } else {
             super.visitExp(ctx);
         }
         return null;
     }
-
     private boolean isBinaryOperator(String op) {
         return op.equals("+") || op.equals("-") || op.equals("*") || op.equals("/") || op.equals("%") ||
                 op.equals("=") || op.equals("==") || op.equals("!=") || op.equals("<") || op.equals(">") ||
