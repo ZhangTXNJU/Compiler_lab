@@ -262,8 +262,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     //    indentLevel++;
         visit(ctx.block());
     //    indentLevel--;
-        printIndent();
-        System.out.println("}");
+
         return null;
     }
 
