@@ -85,7 +85,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
                 needIndent = true;
             }
             if (ctx.ELSE() != null) {
-                System.out.println();
+     //           System.out.println();
                 needIndent = true;
                 if (ctx.stmt(1).IF() != null) {
                     printWithIndent("else if (");
@@ -155,7 +155,12 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             needIndent = true;
         } else if (ctx.block() != null) {
             visit(ctx.block());
-        } else if (ctx.SEMICOLON() != null) {
+        } else if (ctx.exp() != null) {
+            visit(ctx.exp());
+            printWithIndent(";");
+            System.out.println();
+            needIndent = true;
+        }else if (ctx.SEMICOLON() != null) {
             printWithIndent(";");
             System.out.println();
             needIndent = true;
