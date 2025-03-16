@@ -182,7 +182,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     }
     @Override
     public Void visitChildren(RuleNode node){
-        System.out.println("visitChildren:" + node.getText());
+        System.out.println("\n" +"visitChildren:" + node.getText());
         return super.visitChildren(node);
     }
 
