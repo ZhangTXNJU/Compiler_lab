@@ -1,7 +1,7 @@
 parser grammar SysYParser;
 
 options {
-    tokenVocab = SysYLexer;
+    tokenVocab = SysYLexer; // 指定词法分析器
 }
 
 program
@@ -52,8 +52,8 @@ funcDef
    ;
 
 funcType
-   : VOID
-   | INT
+   : INT
+   | VOID
    ;
 
 funcFParams
@@ -61,7 +61,7 @@ funcFParams
    ;
 
 funcFParam
-   : bType IDENT (L_BRACKT R_BRACKT)*
+   : bType IDENT (L_BRACKT R_BRACKT (L_BRACKT exp R_BRACKT)*)?
    ;
 
 block
@@ -75,41 +75,39 @@ blockItem
 
 stmt
    : lVal ASSIGN exp SEMICOLON
+   | exp? SEMICOLON
+   | block
    | IF L_PAREN cond R_PAREN stmt (ELSE stmt)?
    | WHILE L_PAREN cond R_PAREN stmt
    | BREAK SEMICOLON
    | CONTINUE SEMICOLON
    | RETURN (exp)? SEMICOLON
-   | block
-   | SEMICOLON
    ;
 
 exp
-   : addExp
+   : L_PAREN exp R_PAREN
+   | lVal
+   | number
+   | IDENT L_PAREN funcRParams? R_PAREN
+   | unaryOp exp
+   | exp (MUL | DIV | MOD) exp
+   | exp (PLUS | MINUS) exp
    ;
 
 cond
-   : lOrExp
+   : exp
+   | cond (LT | GT | LE | GE) cond
+   | cond (EQ | NEQ) cond
+   | cond AND cond
+   | cond OR cond
    ;
 
 lVal
    : IDENT (L_BRACKT exp R_BRACKT)*
    ;
 
-primaryExp
-   : L_PAREN exp R_PAREN
-   | lVal
-   | number
-   ;
-
 number
    : INTEGER_CONST
-   ;
-
-unaryExp
-   : primaryExp
-   | IDENT L_PAREN (funcRParams)? R_PAREN
-   | unaryOp unaryExp
    ;
 
 unaryOp
@@ -119,39 +117,13 @@ unaryOp
    ;
 
 funcRParams
-   : exp (COMMA exp)*
+   : param (COMMA param)*
    ;
 
-mulExp
-   : unaryExp
-   | mulExp (MUL | DIV | MOD) unaryExp
-   ;
-
-addExp
-   : mulExp
-   | addExp (PLUS | MINUS) mulExp
-   ;
-
-relExp
-   : addExp
-   | relExp (LT | GT | LE | GE) addExp
-   ;
-
-eqExp
-   : relExp
-   | eqExp (EQ | NEQ) relExp
-   ;
-
-lAndExp
-   : eqExp
-   | lAndExp AND eqExp
-   ;
-
-lOrExp
-   : lAndExp
-   | lOrExp OR lAndExp
+param
+   : exp
    ;
 
 constExp
-   : addExp
+   : exp
    ;
