@@ -12,12 +12,21 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         return null;
     }
 
+
+
     @Override
     public Void visitBlock(SysYParser.BlockContext ctx) {
-        if (indentLevel == 0) {
+        // 获取父节点
+        ParseTree parent = ctx.getParent();
+        if (!(parent instanceof SysYParser.StmtContext) ||
+                ((SysYParser.StmtContext) parent).IF() == null &&
+                        ((SysYParser.StmtContext) parent).WHILE() == null &&
+                        ((SysYParser.StmtContext) parent).ELSE() == null) {
+            // 如果父节点为空，或者父节点不是 if、while、else 语句的一部分，左花括号单独一行
             System.out.println("{");
         } else {
-            System.out.print(" {");
+            // 否则，左花括号前面有一个空格
+            System.out.println(" {");
         }
         indentLevel++;
         visitChildren(ctx);
@@ -27,6 +36,86 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         return null;
     }
 
+   // @Override
+//    public Void visitStmt(SysYParser.StmtContext ctx) {
+//        printIndent();
+//        if (ctx.lVal() != null) {
+//            visit(ctx.lVal());
+//            System.out.print(" = ");
+//            visit(ctx.exp());
+//            System.out.println(";");
+//        } else if (ctx.IF() != null) {
+//            System.out.print("if (");
+//            visit(ctx.cond());
+//            System.out.print(") ");
+//            if (ctx.stmt(0).block() != null) {
+//                visit(ctx.stmt(0).block());
+//            } else {
+//                System.out.println();
+//                indentLevel++;
+//                printIndent();
+//                visit(ctx.stmt(0));
+//                indentLevel--;
+//            }
+//            if (ctx.ELSE() != null) {
+//                printIndent();
+//                if (ctx.stmt(1).IF() != null) {
+//                    System.out.print("else if (");
+//                    visit(ctx.stmt(1).cond());
+//                    System.out.print(") ");
+//                    if (ctx.stmt(1).stmt(0).block() != null) {
+//                        visit(ctx.stmt(1).stmt(0).block());
+//                    } else {
+//                        System.out.println();
+//                        indentLevel++;
+//                        printIndent();
+//                        visit(ctx.stmt(1).stmt(0));
+//                        indentLevel--;
+//                    }
+//                } else {
+//                    System.out.print("else ");
+//                    if (ctx.stmt(1).block() != null) {
+//                        visit(ctx.stmt(1).block());
+//                    } else {
+//                        System.out.println();
+//                        indentLevel++;
+//                        printIndent();
+//                        visit(ctx.stmt(1));
+//                        indentLevel--;
+//                    }
+//                }
+//            }
+//        } else if (ctx.WHILE() != null) {
+//            System.out.print("while (");
+//            visit(ctx.cond());
+//            System.out.print(") ");
+//            if (ctx.stmt(0).block() != null) {
+//                visit(ctx.stmt(0).block());
+//            } else {
+//                System.out.println();
+//                indentLevel++;
+//                printIndent();
+//                visit(ctx.stmt(0));
+//                indentLevel--;
+//            }
+//        } else if (ctx.BREAK() != null) {
+//            System.out.println("break;");
+//        } else if (ctx.CONTINUE() != null) {
+//            System.out.println("continue;");
+//        } else if (ctx.RETURN() != null) {
+//            System.out.print("return");
+//            if (ctx.exp() != null) {
+//                System.out.print(" ");
+//                visit(ctx.exp());
+//            }
+//            System.out.println(";");
+//        } else if (ctx.block() != null) {
+//            visit(ctx.block());
+//        } else if (ctx.SEMICOLON() != null) {
+//            System.out.println(";");
+//        }
+//        return null;
+//    }
     @Override
     public Void visitStmt(SysYParser.StmtContext ctx) {
         printIndent();
@@ -40,8 +129,10 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             visit(ctx.cond());
             System.out.print(") ");
             if (ctx.stmt(0).block() != null) {
+                // 如果 if 语句后面是代码块，直接访问代码块，不额外增加缩进
                 visit(ctx.stmt(0).block());
             } else {
+                // 如果 if 语句后面不是代码块，换行并增加缩进
                 System.out.println();
                 indentLevel++;
                 printIndent();
@@ -55,8 +146,10 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
                     visit(ctx.stmt(1).cond());
                     System.out.print(") ");
                     if (ctx.stmt(1).stmt(0).block() != null) {
+                        // 如果 else if 语句后面是代码块，直接访问代码块，不额外增加缩进
                         visit(ctx.stmt(1).stmt(0).block());
                     } else {
+                        // 如果 else if 语句后面不是代码块，换行并增加缩进
                         System.out.println();
                         indentLevel++;
                         printIndent();
@@ -66,8 +159,10 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
                 } else {
                     System.out.print("else ");
                     if (ctx.stmt(1).block() != null) {
+                        // 如果 else 语句后面是代码块，直接访问代码块，不额外增加缩进
                         visit(ctx.stmt(1).block());
                     } else {
+                        // 如果 else 语句后面不是代码块，换行并增加缩进
                         System.out.println();
                         indentLevel++;
                         printIndent();
@@ -81,8 +176,10 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             visit(ctx.cond());
             System.out.print(") ");
             if (ctx.stmt(0).block() != null) {
+                // 如果 while 语句后面是代码块，直接访问代码块，不额外增加缩进
                 visit(ctx.stmt(0).block());
             } else {
+                // 如果 while 语句后面不是代码块，换行并增加缩进
                 System.out.println();
                 indentLevel++;
                 printIndent();
@@ -161,10 +258,10 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         if (ctx.funcFParams() != null) {
             visit(ctx.funcFParams());
         }
-        System.out.println(") {");
-        indentLevel++;
+        System.out.print(")");
+    //    indentLevel++;
         visit(ctx.block());
-        indentLevel--;
+    //    indentLevel--;
         printIndent();
         System.out.println("}");
         return null;
@@ -180,12 +277,18 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         }
         return null;
     }
-    @Override
-    public Void visitChildren(RuleNode node){
-        System.out.println("\n" +"visitChildren:" + node.getText());
-        return super.visitChildren(node);
-    }
+    //@Override
+//    public Void visitChildren(RuleNode node){
+//        System.out.println("\n" +"visitChildren:" + node.getText());
+//        return super.visitChildren(node);
+//    }
 
+
+//    @Override
+//    public Void visitTerminal(RuleNode node){
+//        System.out.println("\n" +"visitChildren:" + node.getText());
+//        return super.visitTerminal(node);
+//    }
     @Override
     public Void visitExp(SysYParser.ExpContext ctx) {
         if (ctx.getChildCount() == 3 && ctx.getChild(0).getText().equals("(")) {
