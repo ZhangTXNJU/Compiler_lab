@@ -38,7 +38,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         if (text.equals("const") || text.equals("int") || text.equals("void")
                 || text.equals("if") || text.equals("else")
                 || text.equals("while") || text.equals("return")) {
-            System.out.println(" ");
+            System.out.print(" ");
         }
         return null;
     }
