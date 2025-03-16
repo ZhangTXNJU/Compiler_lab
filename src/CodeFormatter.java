@@ -1,5 +1,5 @@
 import org.antlr.v4.runtime.tree.*;
-
+/*
 public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     private int indentLevel = 0;
 
@@ -130,6 +130,161 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         if (indentLevel > 0) {
             System.out.println();
         }
+        printIndent();
+        System.out.print(ctx.funcType().getText() + " " + ctx.IDENT().getText() + "(");
+        if (ctx.funcFParams() != null) {
+            visit(ctx.funcFParams());
+        }
+        System.out.println(") {");
+        indentLevel++;
+        visit(ctx.block());
+        indentLevel--;
+        printIndent();
+        System.out.println("}");
+        return null;
+    }
+
+    private void printIndent() {
+        for (int i = 0; i < indentLevel; i++) {
+            System.out.print("    ");
+        }
+    }
+}
+*/
+import org.antlr.v4.runtime.tree.*;
+
+public class CodeFormatter extends SysYParserBaseVisitor<Void> {
+    private int indentLevel = 0;
+    private boolean firstFunction = true;
+
+    @Override
+    public Void visitProgram(SysYParser.ProgramContext ctx) {
+        visitChildren(ctx);
+        return null;
+    }
+
+    @Override
+    public Void visitBlock(SysYParser.BlockContext ctx) {
+        System.out.println(" {");
+        indentLevel++;
+        visitChildren(ctx);
+        indentLevel--;
+        printIndent();
+        System.out.println("}");
+        return null;
+    }
+
+    @Override
+    public Void visitStmt(SysYParser.StmtContext ctx) {
+        printIndent();
+        if (ctx.lVal() != null) {
+            visit(ctx.lVal());
+            System.out.print(" = ");
+            visit(ctx.exp());
+            System.out.println(";");
+        } else if (ctx.IF() != null) {
+            System.out.print("if (");
+            visit(ctx.cond());
+            System.out.print(") ");
+            if (ctx.stmt(0).block() != null) {
+                visit(ctx.stmt(0).block());
+            } else {
+                System.out.println();
+                indentLevel++;
+                visit(ctx.stmt(0));
+                indentLevel--;
+            }
+            if (ctx.ELSE() != null) {
+                printIndent();
+                System.out.print("else ");
+                if (ctx.stmt(1).block() != null) {
+                    visit(ctx.stmt(1).block());
+                } else {
+                    System.out.println();
+                    indentLevel++;
+                    visit(ctx.stmt(1));
+                    indentLevel--;
+                }
+            }
+        } else if (ctx.WHILE() != null) {
+            System.out.print("while (");
+            visit(ctx.cond());
+            System.out.print(") ");
+            if (ctx.stmt(0).block() != null) {
+                visit(ctx.stmt(0).block());
+            } else {
+                System.out.println();
+                indentLevel++;
+                visit(ctx.stmt(0));
+                indentLevel--;
+            }
+        } else if (ctx.BREAK() != null) {
+            System.out.println("break;");
+        } else if (ctx.CONTINUE() != null) {
+            System.out.println("continue;");
+        } else if (ctx.RETURN() != null) {
+            System.out.print("return");
+            if (ctx.exp() != null) {
+                System.out.print(" ");
+                visit(ctx.exp());
+            }
+            System.out.println(";");
+        } else if (ctx.block() != null) {
+            visit(ctx.block());
+        } else if (ctx.SEMICOLON() != null) {
+            System.out.println(";");
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitDecl(SysYParser.DeclContext ctx) {
+        printIndent();
+        visitChildren(ctx);
+        System.out.println();
+        return null;
+    }
+
+    @Override
+    public Void visitVarDef(SysYParser.VarDefContext ctx) {
+        System.out.print(ctx.IDENT().getText());
+        if (ctx.L_BRACKT() != null) {
+            for (int i = 0; i < ctx.L_BRACKT().size(); i++) {
+                System.out.print("[");
+                visit(ctx.constExp(i));
+                System.out.print("]");
+            }
+        }
+        if (ctx.ASSIGN() != null) {
+            System.out.print(" = ");
+            visit(ctx.initVal());
+        }
+        System.out.println(";");
+        return null;
+    }
+
+    @Override
+    public Void visitConstDef(SysYParser.ConstDefContext ctx) {
+        System.out.print("const int " + ctx.IDENT().getText());
+        if (ctx.L_BRACKT() != null) {
+            for (int i = 0; i < ctx.L_BRACKT().size(); i++) {
+                System.out.print("[");
+                visit(ctx.constExp(i));
+                System.out.print("]");
+            }
+        }
+        System.out.print(" = ");
+        visit(ctx.constInitVal());
+        System.out.println(";");
+        return null;
+    }
+
+    @Override
+    public Void visitFuncDef(SysYParser.FuncDefContext ctx) {
+        if (!firstFunction) {
+            System.out.println();
+        }
+        firstFunction = false;
         printIndent();
         System.out.print(ctx.funcType().getText() + " " + ctx.IDENT().getText() + "(");
         if (ctx.funcFParams() != null) {
