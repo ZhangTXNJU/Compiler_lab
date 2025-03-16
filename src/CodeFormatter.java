@@ -39,15 +39,15 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     @Override
     public Void visitBlock(SysYParser.BlockContext ctx) {
         ParseTree parent = ctx.getParent();
-        if (parent == null || !(parent instanceof SysYParser.StmtContext) ||
-                ((SysYParser.StmtContext) parent).IF() == null &&
-                        ((SysYParser.StmtContext) parent).WHILE() == null &&
-                        ((SysYParser.StmtContext) parent).ELSE() == null) {
+        if (parent instanceof SysYParser.FuncDefContext || parent.getText().startsWith("if") ||
+                parent.getText().startsWith("else")|| parent.getText().startsWith("while")) {
+
+            printWithIndent(" {");
+        } else {
             System.out.println();
             printWithIndent("{");
-        } else {
-            printWithIndent(" {");
         }
+        System.out.println();
         indentLevel++;
         needIndent = true;
         for (int i = 1; i < ctx.getChildCount() - 1; i++) {
@@ -211,13 +211,9 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         if (ctx.funcFParams() != null) {
             visit(ctx.funcFParams());
         }
-        printWithIndent(") {");
-        indentLevel++;
-        needIndent = true;
+        printWithIndent(")");
+        //needIndent = true;
         visit(ctx.block());
-        indentLevel--;
-        System.out.println();
-        printWithIndent("}");
         needIndent = true;
         firstLine = false;
         return null;
