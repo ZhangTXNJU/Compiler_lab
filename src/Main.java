@@ -36,10 +36,10 @@ public class Main {
 
         ParseTree tree = parser.program();
 
-        if (!errorListener.hasError()) {
-            // 如果没有语法错误，进行代码格式化
-            CodeFormatter formatter = new CodeFormatter();
-            formatter.visit(tree);
-        }
+//        if (!errorListener.hasError()) {
+//            // 如果没有语法错误，进行代码格式化
+//            CodeFormatter formatter = new CodeFormatter();
+//            formatter.visit(tree);
+//        }
     }
 }
