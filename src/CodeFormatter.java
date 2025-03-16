@@ -1,5 +1,7 @@
 import org.antlr.v4.runtime.tree.*;
 
+import java.util.List;
+
 public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     private int indentLevel = 0;
     private boolean firstFunction = true;
@@ -179,6 +181,24 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         return null;
     }
 
+    //   @Override
+//    public Void visitExp(SysYParser.ExpContext ctx) {
+//        if (ctx.getChildCount() == 3 && ctx.getChild(0).getText().equals("(")) {
+//            System.out.print("(");
+//            visit(ctx.getChild(1));
+//            System.out.print(")");
+//        } else if (ctx.unaryOp() != null) {
+//            System.out.print(ctx.unaryOp().getText());
+//            visit(ctx.exp());
+//        } else if (ctx.getChildCount() == 3 && isBinaryOperator(ctx.getChild(1).getText())) {
+//            visit(ctx.getChild(0));
+//            System.out.print(" " + ctx.getChild(1).getText() + " ");
+//            visit(ctx.getChild(2));
+//        } else {
+//            super.visitExp(ctx);
+//        }
+//        return null;
+//    }
     @Override
     public Void visitExp(SysYParser.ExpContext ctx) {
         if (ctx.getChildCount() == 3 && ctx.getChild(0).getText().equals("(")) {
@@ -187,7 +207,13 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             System.out.print(")");
         } else if (ctx.unaryOp() != null) {
             System.out.print(ctx.unaryOp().getText());
-            visit(ctx.exp());
+            // 假设 ctx.exp() 返回一个列表，遍历列表并访问每个元素
+            List<SysYParser.ExpContext> expList = ctx.exp();
+            if (expList != null && !expList.isEmpty()) {
+                for (SysYParser.ExpContext exp : expList) {
+                    visit(exp);
+                }
+            }
         } else if (ctx.getChildCount() == 3 && isBinaryOperator(ctx.getChild(1).getText())) {
             visit(ctx.getChild(0));
             System.out.print(" " + ctx.getChild(1).getText() + " ");
@@ -197,6 +223,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         }
         return null;
     }
+
 
     private boolean isBinaryOperator(String op) {
         return op.equals("+") || op.equals("-") || op.equals("*") || op.equals("/") || op.equals("%") ||
