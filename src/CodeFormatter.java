@@ -40,11 +40,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             if (ctx.ELSE() != null) {
                 printIndent();
                 System.out.print("else ");
-                if (ctx.IF() != null) {
-                    visit(ctx.stmt(1));
-                } else {
-                    visit(ctx.stmt(1));
-                }
+                visit(ctx.stmt(1));
             }
         } else if (ctx.WHILE() != null) {
             System.out.print("while (");
@@ -80,7 +76,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
 
     @Override
     public Void visitVarDef(SysYParser.VarDefContext ctx) {
-        System.out.print("int " + ctx.IDENT().getText());
+        System.out.print(ctx.IDENT().getText());
         if (ctx.L_BRACKT() != null) {
             for (int i = 0; i < ctx.L_BRACKT().size(); i++) {
                 System.out.print("[");
