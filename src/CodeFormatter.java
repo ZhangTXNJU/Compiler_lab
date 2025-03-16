@@ -1,7 +1,8 @@
 import org.antlr.v4.runtime.tree.*;
-/*
+
 public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     private int indentLevel = 0;
+    private boolean firstFunction = true;
 
     @Override
     public Void visitProgram(SysYParser.ProgramContext ctx) {
@@ -11,7 +12,11 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
 
     @Override
     public Void visitBlock(SysYParser.BlockContext ctx) {
-        System.out.println(" {");
+        if (indentLevel == 0) {
+            System.out.println("{");
+        } else {
+            System.out.print(" {");
+        }
         indentLevel++;
         visitChildren(ctx);
         indentLevel--;
@@ -37,19 +42,36 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             } else {
                 System.out.println();
                 indentLevel++;
+                printIndent();
                 visit(ctx.stmt(0));
                 indentLevel--;
             }
             if (ctx.ELSE() != null) {
                 printIndent();
-                System.out.print("else ");
-                if (ctx.stmt(1).block() != null) {
-                    visit(ctx.stmt(1).block());
+                if (ctx.stmt(1).IF() != null) {
+                    System.out.print("else if (");
+                    visit(ctx.stmt(1).cond());
+                    System.out.print(") ");
+                    if (ctx.stmt(1).stmt(0).block() != null) {
+                        visit(ctx.stmt(1).stmt(0).block());
+                    } else {
+                        System.out.println();
+                        indentLevel++;
+                        printIndent();
+                        visit(ctx.stmt(1).stmt(0));
+                        indentLevel--;
+                    }
                 } else {
-                    System.out.println();
-                    indentLevel++;
-                    visit(ctx.stmt(1));
-                    indentLevel--;
+                    System.out.print("else ");
+                    if (ctx.stmt(1).block() != null) {
+                        visit(ctx.stmt(1).block());
+                    } else {
+                        System.out.println();
+                        indentLevel++;
+                        printIndent();
+                        visit(ctx.stmt(1));
+                        indentLevel--;
+                    }
                 }
             }
         } else if (ctx.WHILE() != null) {
@@ -61,6 +83,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             } else {
                 System.out.println();
                 indentLevel++;
+                printIndent();
                 visit(ctx.stmt(0));
                 indentLevel--;
             }
@@ -127,9 +150,10 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
 
     @Override
     public Void visitFuncDef(SysYParser.FuncDefContext ctx) {
-        if (indentLevel > 0) {
+        if (!firstFunction) {
             System.out.println();
         }
+        firstFunction = false;
         printIndent();
         System.out.print(ctx.funcType().getText() + " " + ctx.IDENT().getText() + "(");
         if (ctx.funcFParams() != null) {
@@ -144,15 +168,49 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         return null;
     }
 
+    @Override
+    public Void visitFuncFParams(SysYParser.FuncFParamsContext ctx) {
+        for (int i = 0; i < ctx.funcFParam().size(); i++) {
+            if (i > 0) {
+                System.out.print(", ");
+            }
+            visit(ctx.funcFParam(i));
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitExp(SysYParser.ExpContext ctx) {
+        if (ctx.getChildCount() == 3 && ctx.getChild(0).getText().equals("(")) {
+            System.out.print("(");
+            visit(ctx.getChild(1));
+            System.out.print(")");
+        } else if (ctx.unaryOp() != null) {
+            System.out.print(ctx.unaryOp().getText());
+            visit(ctx.exp());
+        } else if (ctx.getChildCount() == 3 && isBinaryOperator(ctx.getChild(1).getText())) {
+            visit(ctx.getChild(0));
+            System.out.print(" " + ctx.getChild(1).getText() + " ");
+            visit(ctx.getChild(2));
+        } else {
+            super.visitExp(ctx);
+        }
+        return null;
+    }
+
+    private boolean isBinaryOperator(String op) {
+        return op.equals("+") || op.equals("-") || op.equals("*") || op.equals("/") || op.equals("%") ||
+                op.equals("=") || op.equals("==") || op.equals("!=") || op.equals("<") || op.equals(">") ||
+                op.equals("<=") || op.equals(">=") || op.equals("&&") || op.equals("||");
+    }
+
     private void printIndent() {
         for (int i = 0; i < indentLevel; i++) {
             System.out.print("    ");
         }
     }
 }
-*/
-import org.antlr.v4.runtime.tree.*;
-
+/*
 public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     private int indentLevel = 0;
     private boolean firstFunction = true;
@@ -305,3 +363,4 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         }
     }
 }
+*/
