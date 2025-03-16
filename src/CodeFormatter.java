@@ -11,11 +11,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
 
     @Override
     public Void visitBlock(SysYParser.BlockContext ctx) {
-        if (indentLevel > 0) {
-            System.out.println();
-            printIndent();
-        }
-        System.out.println("{");
+        System.out.println(" {");
         indentLevel++;
         visitChildren(ctx);
         indentLevel--;
@@ -35,18 +31,39 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         } else if (ctx.IF() != null) {
             System.out.print("if (");
             visit(ctx.cond());
-            System.out.println(") ");
-            visit(ctx.stmt(0));
+            System.out.print(") ");
+            if (ctx.stmt(0).block() != null) {
+                visit(ctx.stmt(0).block());
+            } else {
+                System.out.println();
+                indentLevel++;
+                visit(ctx.stmt(0));
+                indentLevel--;
+            }
             if (ctx.ELSE() != null) {
                 printIndent();
                 System.out.print("else ");
-                visit(ctx.stmt(1));
+                if (ctx.stmt(1).block() != null) {
+                    visit(ctx.stmt(1).block());
+                } else {
+                    System.out.println();
+                    indentLevel++;
+                    visit(ctx.stmt(1));
+                    indentLevel--;
+                }
             }
         } else if (ctx.WHILE() != null) {
             System.out.print("while (");
             visit(ctx.cond());
-            System.out.println(") ");
-            visit(ctx.stmt(0));
+            System.out.print(") ");
+            if (ctx.stmt(0).block() != null) {
+                visit(ctx.stmt(0).block());
+            } else {
+                System.out.println();
+                indentLevel++;
+                visit(ctx.stmt(0));
+                indentLevel--;
+            }
         } else if (ctx.BREAK() != null) {
             System.out.println("break;");
         } else if (ctx.CONTINUE() != null) {
