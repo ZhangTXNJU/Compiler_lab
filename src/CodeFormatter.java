@@ -1,6 +1,9 @@
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.tree.ParseTree;
+import org.antlr.v4.runtime.ParserRuleContext;
+import org.antlr.v4.runtime.Token;
+import org.antlr.v4.runtime.tree.ParseTree;
 import org.antlr.v4.runtime.tree.RuleNode;
 import org.antlr.v4.runtime.tree.TerminalNode;
 
@@ -9,6 +12,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     private boolean needIndent = false;
     private boolean firstLine = true;
     private static final String INDENT = "    "; // 4 spaces
+    private boolean skipTypeOutput = false;
 
     private void printWithIndent(String text) {
         if (needIndent) {
@@ -32,6 +36,10 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     public Void visitTerminal(TerminalNode node) {
         String text = node.getText();
         if (text.equals("<EOF>") || text.startsWith("//") || text.startsWith("/*")) return null; // 忽略 EOF & 注释
+        if (skipTypeOutput) {
+            skipTypeOutput = false;
+            return null;
+        }
         printWithIndent(text);
         return null;
     }
@@ -39,15 +47,15 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     @Override
     public Void visitBlock(SysYParser.BlockContext ctx) {
         ParseTree parent = ctx.getParent();
-        if (parent instanceof SysYParser.FuncDefContext || parent.getText().startsWith("if") ||
-                parent.getText().startsWith("else")|| parent.getText().startsWith("while")) {
-
-            printWithIndent(" {");
-        } else {
+        if (parent == null || !(parent instanceof SysYParser.StmtContext) ||
+                ((SysYParser.StmtContext) parent).IF() == null &&
+                        ((SysYParser.StmtContext) parent).WHILE() == null &&
+                        ((SysYParser.StmtContext) parent).ELSE() == null) {
             System.out.println();
             printWithIndent("{");
+        } else {
+            printWithIndent(" {");
         }
-        System.out.println();
         indentLevel++;
         needIndent = true;
         for (int i = 1; i < ctx.getChildCount() - 1; i++) {
@@ -171,6 +179,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         // 假设 SysYParser.VarDefContext 有获取类型的方法
         String type = getTypeFromContext(ctx);
         printWithIndent(type + " ");
+        skipTypeOutput = true;
         printWithIndent(ctx.IDENT().getText());
         if (ctx.L_BRACKT() != null) {
             for (int i = 0; i < ctx.L_BRACKT().size(); i++) {
@@ -190,6 +199,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     @Override
     public Void visitConstDef(SysYParser.ConstDefContext ctx) {
         printWithIndent("const int ");
+        skipTypeOutput = true;
         printWithIndent(ctx.IDENT().getText());
         if (ctx.L_BRACKT() != null) {
             for (int i = 0; i < ctx.L_BRACKT().size(); i++) {
@@ -211,9 +221,13 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         if (ctx.funcFParams() != null) {
             visit(ctx.funcFParams());
         }
-        printWithIndent(")");
-        //needIndent = true;
+        printWithIndent(") {");
+        indentLevel++;
+        needIndent = true;
         visit(ctx.block());
+        indentLevel--;
+        System.out.println();
+        printWithIndent("}");
         needIndent = true;
         firstLine = false;
         return null;
