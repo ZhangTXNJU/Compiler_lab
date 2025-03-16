@@ -35,12 +35,12 @@ varDef
 
 constInitVal
    : constExp
-   | L_BRACE constInitVal (COMMA constInitVal)* R_BRACE
+   | L_BRACE (constInitVal (COMMA constInitVal)*)? R_BRACE
    ;
 
 initVal
    : exp
-   | L_BRACE initVal (COMMA initVal)* R_BRACE
+   | L_BRACE (initVal (COMMA initVal)*)? R_BRACE
    ;
 
 bType
@@ -48,7 +48,7 @@ bType
    ;
 
 funcDef
-   : funcType IDENT L_PAREN funcFParams? R_PAREN block
+   : funcType IDENT L_PAREN (funcFParams)? R_PAREN block
    ;
 
 funcType
@@ -79,34 +79,37 @@ stmt
    | WHILE L_PAREN cond R_PAREN stmt
    | BREAK SEMICOLON
    | CONTINUE SEMICOLON
-   | RETURN exp? SEMICOLON
+   | RETURN (exp)? SEMICOLON
    | block
    | SEMICOLON
    ;
 
 exp
-   : lVal
-   | number
-   | IDENT L_PAREN funcRParams? R_PAREN
-   | unaryOp exp
-   | exp (MUL | DIV | MOD) exp
-   | exp (PLUS | MINUS) exp
+   : addExp
    ;
 
 cond
-   : exp
-   | cond (LT | GT | LE | GE) cond
-   | cond (EQ | NEQ) cond
-   | cond AND cond
-   | cond OR cond
+   : lOrExp
    ;
 
 lVal
    : IDENT (L_BRACKT exp R_BRACKT)*
    ;
 
+primaryExp
+   : L_PAREN exp R_PAREN
+   | lVal
+   | number
+   ;
+
 number
    : INTEGER_CONST
+   ;
+
+unaryExp
+   : primaryExp
+   | IDENT L_PAREN (funcRParams)? R_PAREN
+   | unaryOp unaryExp
    ;
 
 unaryOp
@@ -116,13 +119,39 @@ unaryOp
    ;
 
 funcRParams
-   : param (COMMA param)*
+   : exp (COMMA exp)*
    ;
 
-param
-   : exp
+mulExp
+   : unaryExp
+   | mulExp (MUL | DIV | MOD) unaryExp
+   ;
+
+addExp
+   : mulExp
+   | addExp (PLUS | MINUS) mulExp
+   ;
+
+relExp
+   : addExp
+   | relExp (LT | GT | LE | GE) addExp
+   ;
+
+eqExp
+   : relExp
+   | eqExp (EQ | NEQ) relExp
+   ;
+
+lAndExp
+   : eqExp
+   | lAndExp AND eqExp
+   ;
+
+lOrExp
+   : lAndExp
+   | lOrExp OR lAndExp
    ;
 
 constExp
-   : exp
+   : addExp
    ;
