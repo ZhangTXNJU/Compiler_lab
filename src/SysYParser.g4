@@ -18,54 +18,54 @@ decl
    ;
 
 constDecl
-   : 'const' bType constDef (',' constDef)* ';'
+   : CONST bType constDef (COMMA constDef)* SEMICOLON
    ;
 
 varDecl
-   : bType varDef (',' varDef)* ';'
+   : bType varDef (COMMA varDef)* SEMICOLON
    ;
 
 constDef
-   : IDENT ('[' constExp ']')* '=' constInitVal
+   : IDENT (L_BRACKT constExp R_BRACKT)* ASSIGN constInitVal
    ;
 
 varDef
-   : IDENT ('[' constExp ']')* ('=' initVal)?
+   : IDENT (L_BRACKT constExp R_BRACKT)* (ASSIGN initVal)?
    ;
 
 constInitVal
    : constExp
-   | '{' constInitVal (',' constInitVal)* '}'
+   | L_BRACE constInitVal (COMMA constInitVal)* R_BRACE
    ;
 
 initVal
    : exp
-   | '{' initVal (',' initVal)* '}'
+   | L_BRACE initVal (COMMA initVal)* R_BRACE
    ;
 
 bType
-   : 'int'
+   : INT
    ;
 
 funcDef
-   : funcType IDENT '(' funcFParams? ')' block
+   : funcType IDENT L_PAREN funcFParams? R_PAREN block
    ;
 
 funcType
-   : 'void'
-   | 'int'
+   : VOID
+   | INT
    ;
 
 funcFParams
-   : funcFParam (',' funcFParam)*
+   : funcFParam (COMMA funcFParam)*
    ;
 
 funcFParam
-   : bType IDENT ('[' ']')*
+   : bType IDENT (L_BRACKT R_BRACKT)*
    ;
 
 block
-   : '{' blockItem* '}'
+   : L_BRACE blockItem* R_BRACE
    ;
 
 blockItem
@@ -74,14 +74,14 @@ blockItem
    ;
 
 stmt
-   : lVal '=' exp ';'
-   | 'if' '(' cond ')' stmt ('else' stmt)?
-   | 'while' '(' cond ')' stmt
-   | 'break' ';'
-   | 'continue' ';'
-   | 'return' exp? ';'
+   : lVal ASSIGN exp SEMICOLON
+   | IF L_PAREN cond R_PAREN stmt (ELSE stmt)?
+   | WHILE L_PAREN cond R_PAREN stmt
+   | BREAK SEMICOLON
+   | CONTINUE SEMICOLON
+   | RETURN exp? SEMICOLON
    | block
-   | ';'
+   | SEMICOLON
    ;
 
 exp
@@ -102,7 +102,7 @@ cond
    ;
 
 lVal
-   : IDENT ('[' exp ']')*
+   : IDENT (L_BRACKT exp R_BRACKT)*
    ;
 
 number
