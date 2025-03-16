@@ -11,6 +11,10 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
 
     @Override
     public Void visitBlock(SysYParser.BlockContext ctx) {
+        if (indentLevel > 0) {
+            System.out.println();
+            printIndent();
+        }
         System.out.println("{");
         indentLevel++;
         visitChildren(ctx);
@@ -36,7 +40,11 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             if (ctx.ELSE() != null) {
                 printIndent();
                 System.out.print("else ");
-                visit(ctx.stmt(1));
+                if (ctx.IF() != null) {
+                    visit(ctx.stmt(1));
+                } else {
+                    visit(ctx.stmt(1));
+                }
             }
         } else if (ctx.WHILE() != null) {
             System.out.print("while (");
@@ -72,7 +80,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
 
     @Override
     public Void visitVarDef(SysYParser.VarDefContext ctx) {
-        System.out.print(ctx.IDENT().getText());
+        System.out.print("int " + ctx.IDENT().getText());
         if (ctx.L_BRACKT() != null) {
             for (int i = 0; i < ctx.L_BRACKT().size(); i++) {
                 System.out.print("[");
@@ -84,12 +92,13 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             System.out.print(" = ");
             visit(ctx.initVal());
         }
+        System.out.println(";");
         return null;
     }
 
     @Override
     public Void visitConstDef(SysYParser.ConstDefContext ctx) {
-        System.out.print(ctx.IDENT().getText());
+        System.out.print("const int " + ctx.IDENT().getText());
         if (ctx.L_BRACKT() != null) {
             for (int i = 0; i < ctx.L_BRACKT().size(); i++) {
                 System.out.print("[");
@@ -99,11 +108,15 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         }
         System.out.print(" = ");
         visit(ctx.constInitVal());
+        System.out.println(";");
         return null;
     }
 
     @Override
     public Void visitFuncDef(SysYParser.FuncDefContext ctx) {
+        if (indentLevel > 0) {
+            System.out.println();
+        }
         printIndent();
         System.out.print(ctx.funcType().getText() + " " + ctx.IDENT().getText() + "(");
         if (ctx.funcFParams() != null) {
