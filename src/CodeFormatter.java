@@ -180,6 +180,11 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         }
         return null;
     }
+    @Override
+    public Void visitChildren(RuleNode node){
+        System.out.println("visitChildren:" + node.getText());
+        return super.visitChildren(node);
+    }
 
     @Override
     public Void visitExp(SysYParser.ExpContext ctx) {
