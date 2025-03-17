@@ -328,6 +328,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         }
         return null;
     }
+
     public Void visitInitVal(SysYParser.InitValContext ctx) {
         if (ctx.exp() != null) {
             visit(ctx.exp());
@@ -343,6 +344,40 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             }
             printWithIndent("}");
         }
+        return null;
+    }
+
+    @Override
+    public Void visitConstDecl(SysYParser.ConstDeclContext ctx) {
+        printWithIndent(ctx.CONST().getText() + " ");
+        visit(ctx.bType());
+        //printWithIndent(" ");
+
+        java.util.List<SysYParser.ConstDefContext> constDefs = ctx.constDef();
+        for (int i = 0; i < constDefs.size(); i++) {
+            if (i > 0) {
+                printWithIndent(", ");
+            }
+            visit(constDefs.get(i));
+        }
+
+        printWithIndent(";");
+        return null;
+    }
+
+    @Override
+    public Void visitVarDecl(SysYParser.VarDeclContext ctx) {
+        visit(ctx.bType());
+        //printWithIndent(" ");
+        java.util.List<SysYParser.VarDefContext> varDefs = ctx.varDef();
+        for (int i = 0; i < varDefs.size(); i++) {
+            if (i > 0) {
+                printWithIndent(", ");
+            }
+            visit(varDefs.get(i));
+        }
+
+        printWithIndent(";");
         return null;
     }
 
