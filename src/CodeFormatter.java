@@ -80,23 +80,19 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
                 printWithIndent("else");
                 SysYParser.StmtContext elseStmt = ctx.stmt(1);
                 if (elseStmt.IF() != null) {
-                    // 处理嵌套的 if-else，即 else if 情况
-                    printWithIndent(" if (");
-                    visit(elseStmt.cond());
-                    printWithIndent(")");
-                    handleIfBody(elseStmt.stmt(0));
-                    // 递归处理后续可能的 else if 或 else
-                    if (elseStmt.getChildCount() > 5) {
-                        needIndent = true;
-                        printWithIndent("else");
-                        System.out.println();
-                        indentLevel++;
-                        needIndent = true;
-                        visitStmt(elseStmt.stmt(1));
-                        indentLevel--;
-                    }
+                    // 如果 else 后面的 stmt 以 if 开头，添加空格并调用 visitStmt
+                    printWithIndent(" ");
+                    visitStmt(elseStmt);
+                } else if (elseStmt.block() != null) {
+                    // 如果 else 后面的 stmt 以左花括号开头，直接处理 block
+                    visit(elseStmt.block());
                 } else {
+                    // 若不属于前两种情况，添加换行符
+                    //System.out.println();
+                  //  indentLevel++;
+                    needIndent = true;
                     handleIfBody(elseStmt);
+                    //indentLevel--;
                 }
             }
         } else if (ctx.WHILE() != null) {
