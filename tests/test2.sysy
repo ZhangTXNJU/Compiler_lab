@@ -1,12 +1,13 @@
-
 int func() {
-    int c;
     {
-        print(a);
+       // print(a);
         if (cond) {
-            c = (a + b + d*p)/2;
+            c = a + b;
             {
             }
+        }
+        else if (cond2) {
+            return;
         }
         else
             c = 1;

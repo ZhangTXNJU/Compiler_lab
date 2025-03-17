@@ -1,5 +1,3 @@
-import org.antlr.v4.runtime.ParserRuleContext;
-import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.tree.ParseTree;
 import org.antlr.v4.runtime.tree.RuleNode;
 import org.antlr.v4.runtime.tree.TerminalNode;
@@ -46,8 +44,9 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     @Override
     public Void visitBlock(SysYParser.BlockContext ctx) {
         ParseTree parent = ctx.getParent();
-        if (parent instanceof SysYParser.FuncDefContext || parent.getText().startsWith("if") ||
-                parent.getText().startsWith("else")|| parent.getText().startsWith("while")) {
+        ParseTree grandparent = parent.getParent();
+        if (parent instanceof SysYParser.FuncDefContext || grandparent.getText().startsWith("if") ||
+                grandparent.getText().startsWith("else")|| grandparent.getText().startsWith("while")) {
 
             printWithIndent(" {");
         } else {
@@ -69,11 +68,10 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
 
     @Override
     public Void visitStmt(SysYParser.StmtContext ctx) {
-    //    printWithIndent("");
         if (ctx.IF() != null) {
             printWithIndent("if (");
             visit(ctx.cond());
-            printWithIndent(") ");
+            printWithIndent(")");
             if (ctx.stmt(0).block() != null) {
                 visit(ctx.stmt(0).block());
             } else {
@@ -84,41 +82,47 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
                 indentLevel--;
                 needIndent = true;
             }
-            if (ctx.ELSE() != null) {
-     //           System.out.println();
-                needIndent = true;
-                if (ctx.stmt(1).IF() != null) {
+
+            // 处理多个 else if 和最后的 else
+            int currentIndex = 1;
+            while (ctx.stmt(currentIndex) != null) {
+                if (ctx.stmt(currentIndex).IF() != null) {
+                    needIndent = true;
                     printWithIndent("else if (");
-                    visit(ctx.stmt(1).cond());
-                    printWithIndent(") ");
-                    if (ctx.stmt(1).stmt(0).block() != null) {
-                        visit(ctx.stmt(1).stmt(0).block());
+                    visit(ctx.stmt(currentIndex).cond());
+                    printWithIndent(")");
+                    if (ctx.stmt(currentIndex).stmt(0).block() != null) {
+                        visit(ctx.stmt(currentIndex).stmt(0).block());
                     } else {
                         System.out.println();
                         indentLevel++;
                         needIndent = true;
-                        visit(ctx.stmt(1).stmt(0));
+                        visit(ctx.stmt(currentIndex).stmt(0));
                         indentLevel--;
                         needIndent = true;
                     }
                 } else {
-                    printWithIndent("else ");
-                    if (ctx.stmt(1).block() != null) {
-                        visit(ctx.stmt(1).block());
+                    //System.out.println();
+                    needIndent = true;
+                    printWithIndent("else");
+                    if (ctx.stmt(currentIndex).block() != null) {
+                        visit(ctx.stmt(currentIndex).block());
                     } else {
                         System.out.println();
                         indentLevel++;
                         needIndent = true;
-                        visit(ctx.stmt(1));
+                        visit(ctx.stmt(currentIndex));
                         indentLevel--;
                         needIndent = true;
                     }
+                    break; // 遇到最后的 else 后退出循环
                 }
+                currentIndex++;
             }
         } else if (ctx.WHILE() != null) {
             printWithIndent("while (");
             visit(ctx.cond());
-            printWithIndent(") ");
+            printWithIndent(")");
             if (ctx.stmt(0).block() != null) {
                 visit(ctx.stmt(0).block());
             } else {
@@ -160,12 +164,34 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             printWithIndent(";");
             System.out.println();
             needIndent = true;
-        }else if (ctx.SEMICOLON() != null) {
+        } else if (ctx.SEMICOLON() != null) {
             printWithIndent(";");
             System.out.println();
             needIndent = true;
         }
         return null;
+    }
+
+    @Override
+    public Void visitCond(SysYParser.CondContext ctx) {
+        if (ctx.getChildCount() == 1) {
+            visit(ctx.exp());
+        } else if (ctx.getChildCount() == 3 && isCondOperator(ctx.getChild(1).getText())) {
+            visit(ctx.getChild(0));
+            String operator = ctx.getChild(1).getText();
+            printWithIndent(" " + operator + " ");
+            visit(ctx.getChild(2));
+        } else {
+            visit(ctx.getChild(0));
+            printWithIndent(" " + ctx.getChild(1).getText() + " ");
+            visit(ctx.getChild(2));
+        }
+        return null;
+    }
+
+    private boolean isCondOperator(String text) {
+        return text.equals("==") || text.equals("!=") || text.equals("<") || text.equals(">") ||
+                text.equals("<=") || text.equals(">=") || text.equals("&&") || text.equals("||");
     }
 
     @Override
@@ -198,6 +224,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
   //      printWithIndent(";");
         return null;
     }
+    
 
     @Override
     public Void visitConstDef(SysYParser.ConstDefContext ctx) {
@@ -242,29 +269,6 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         return null;
     }
 
-    //@Override
-//    public Void visitExp(SysYParser.ExpContext ctx) {
-//        if (ctx.getChildCount() == 3 && ctx.getChild(0).getText().equals("(")) {
-//            printWithIndent("(");
-//            visit(ctx.getChild(1));
-//            printWithIndent(")");
-//        } else if (ctx.unaryOp() != null) {
-//            printWithIndent(ctx.unaryOp().getText());
-//            java.util.List<SysYParser.ExpContext> expList = ctx.exp();
-//            if (expList != null && !expList.isEmpty()) {
-//                for (SysYParser.ExpContext exp : expList) {
-//                    visit(exp);
-//                }
-//            }
-//        } else if (ctx.getChildCount() == 3 && isBinaryOperator(ctx.getChild(1).getText())) {
-//            visit(ctx.getChild(0));
-//            printWithIndent(" " + ctx.getChild(1).getText() + " ");
-//            visit(ctx.getChild(2));
-//        } else {
-//            super.visitExp(ctx);
-//        }
-//        return null;
-//    }
     @Override
     public Void visitExp(SysYParser.ExpContext ctx) {
         if (ctx.getChildCount() == 3 && ctx.getChild(0).getText().equals("(")) {
@@ -296,11 +300,63 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         }
         return null;
     }
+
+    public Void visitFuncRParams(SysYParser.FuncRParamsContext ctx) {
+        java.util.List<SysYParser.ParamContext> paramList = ctx.param();
+        if (paramList != null && !paramList.isEmpty()) {
+            for (int i = 0; i < paramList.size(); i++) {
+                SysYParser.ParamContext param = paramList.get(i);
+                visit(param.exp()); // 访问 param 中的 exp
+                if (i < paramList.size() - 1) {
+                    printWithIndent(", ");
+                }
+            }
+        }
+        return null;
+    }
+
     private boolean isBinaryOperator(String op) {
         return op.equals("+") || op.equals("-") || op.equals("*") || op.equals("/") || op.equals("%") ||
                 op.equals("=") || op.equals("==") || op.equals("!=") || op.equals("<") || op.equals(">") ||
                 op.equals("<=") || op.equals(">=") || op.equals("&&") || op.equals("||");
     }
+
+    @Override
+    public Void visitConstInitVal(SysYParser.ConstInitValContext ctx) {
+        if (ctx.constExp() != null) {
+            visit(ctx.constExp());
+        } else if (ctx.getChildCount() > 0) {
+            printWithIndent("{");
+            for (int i = 1; i < ctx.getChildCount() - 1; i++) {
+                ParseTree child = ctx.getChild(i);
+                if (child.getText().equals(",")) {
+                    printWithIndent(", ");
+                } else {
+                    visit(child);
+                }
+            }
+            printWithIndent("}");
+        }
+        return null;
+    }
+    public Void visitInitVal(SysYParser.InitValContext ctx) {
+        if (ctx.exp() != null) {
+            visit(ctx.exp());
+        } else if (ctx.getChildCount() > 0) {
+            printWithIndent("{");
+            for (int i = 1; i < ctx.getChildCount() - 1; i++) {
+                ParseTree child = ctx.getChild(i);
+                if (child.getText().equals(",")) {
+                    printWithIndent(", ");
+                } else {
+                    visit(child);
+                }
+            }
+            printWithIndent("}");
+        }
+        return null;
+    }
+    
 
     // 假设的获取类型的方法，需要根据实际情况修改
     private String getTypeFromContext(SysYParser.VarDefContext ctx) {

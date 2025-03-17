@@ -1,5 +1,13 @@
-int main()
-{
-    int a=0;
-    return -a;
+int func(){
+
+  if(a==b){
+    int p = 0;
+  }else if(a>b){
+    int p = 1;
+    }else if(cond){
+    int y;
+    }else if(cond2){
+    sum(a,b);
+    }
+
 }
