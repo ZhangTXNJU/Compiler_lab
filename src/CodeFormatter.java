@@ -7,7 +7,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     private boolean needIndent = false;
     private boolean firstLine = true;
     private static final String INDENT = "    "; // 4 spaces
-    private boolean needSkip = false;
+    //private boolean needSkip = false;
 
 
     private void printWithIndent(String text) {
@@ -45,6 +45,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
     public Void visitBlock(SysYParser.BlockContext ctx) {
         ParseTree parent = ctx.getParent();
         ParseTree grandparent = parent.getParent();
+        //判断爷爷节点是否是if else while开头或者函数声明语句
         if (parent instanceof SysYParser.FuncDefContext || grandparent.getText().startsWith("if") ||
                 grandparent.getText().startsWith("else")|| grandparent.getText().startsWith("while")) {
 
@@ -72,52 +73,27 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             printWithIndent("if (");
             visit(ctx.cond());
             printWithIndent(")");
-            if (ctx.stmt(0).block() != null) {
-                visit(ctx.stmt(0).block());
-            } else {
-                System.out.println();
-                indentLevel++;
-                needIndent = true;
-                visit(ctx.stmt(0));
-                indentLevel--;
-                needIndent = true;
-            }
+            handleIfBody(ctx.stmt(0));
 
-            // 处理多个 else if 和最后的 else
-            int currentIndex = 1;
-            while (ctx.stmt(currentIndex) != null) {
-                if (ctx.stmt(currentIndex).IF() != null) {
-                    needIndent = true;
-                    printWithIndent("else if (");
-                    visit(ctx.stmt(currentIndex).cond());
+            if (ctx.getChildCount() > 5) { // 检查是否有 else 分支
+                needIndent = true;
+                printWithIndent("else");
+                SysYParser.StmtContext elseStmt = ctx.stmt(1);
+                if (elseStmt.IF() != null) {
+                    // 处理嵌套的 if-else，即 else if 情况
+                    printWithIndent("if (");
+                    visit(elseStmt.cond());
                     printWithIndent(")");
-                    if (ctx.stmt(currentIndex).stmt(0).block() != null) {
-                        visit(ctx.stmt(currentIndex).stmt(0).block());
-                    } else {
-                        System.out.println();
-                        indentLevel++;
+                    handleIfBody(elseStmt.stmt(0));
+                    // 递归处理后续可能的 else if 或 else
+                    if (elseStmt.getChildCount() > 5) {
                         needIndent = true;
-                        visit(ctx.stmt(currentIndex).stmt(0));
-                        indentLevel--;
-                        needIndent = true;
+                        printWithIndent("else");
+                        visitStmt(elseStmt.stmt(1));
                     }
                 } else {
-                    //System.out.println();
-                    needIndent = true;
-                    printWithIndent("else");
-                    if (ctx.stmt(currentIndex).block() != null) {
-                        visit(ctx.stmt(currentIndex).block());
-                    } else {
-                        System.out.println();
-                        indentLevel++;
-                        needIndent = true;
-                        visit(ctx.stmt(currentIndex));
-                        indentLevel--;
-                        needIndent = true;
-                    }
-                    break; // 遇到最后的 else 后退出循环
+                    handleIfBody(elseStmt);
                 }
-                currentIndex++;
             }
         } else if (ctx.WHILE() != null) {
             printWithIndent("while (");
@@ -170,6 +146,19 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
             needIndent = true;
         }
         return null;
+    }
+
+    private void handleIfBody(SysYParser.StmtContext stmt) {
+        if (stmt.block() != null) {
+            visit(stmt.block());
+        } else {
+            System.out.println();
+            indentLevel++;
+            needIndent = true;
+            visit(stmt);
+            indentLevel--;
+            needIndent = true;
+        }
     }
 
     @Override
@@ -356,7 +345,6 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         }
         return null;
     }
-    
 
     // 假设的获取类型的方法，需要根据实际情况修改
     private String getTypeFromContext(SysYParser.VarDefContext ctx) {
