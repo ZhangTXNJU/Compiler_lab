@@ -81,7 +81,7 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
                 SysYParser.StmtContext elseStmt = ctx.stmt(1);
                 if (elseStmt.IF() != null) {
                     // 处理嵌套的 if-else，即 else if 情况
-                    printWithIndent("if (");
+                    printWithIndent(" if (");
                     visit(elseStmt.cond());
                     printWithIndent(")");
                     handleIfBody(elseStmt.stmt(0));
@@ -89,7 +89,11 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
                     if (elseStmt.getChildCount() > 5) {
                         needIndent = true;
                         printWithIndent("else");
+                        System.out.println();
+                        indentLevel++;
+                        needIndent = true;
                         visitStmt(elseStmt.stmt(1));
+                        indentLevel--;
                     }
                 } else {
                     handleIfBody(elseStmt);
