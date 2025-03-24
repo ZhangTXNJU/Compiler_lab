@@ -1,5 +1,8 @@
 import org.antlr.v4.runtime.tree.ParseTree;
-import SysYParser.*;
+import parser.SysYParser;
+import parser.SysYParserBaseVisitor;
+import parser.SysYParserBaseListener;
+
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.ArrayDeque;
