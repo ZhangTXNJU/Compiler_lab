@@ -1,6 +1,5 @@
 import org.antlr.v4.runtime.tree.ParseTree;
 //import SysYParser.*;
-
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.ArrayDeque;
@@ -154,18 +153,18 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             }
             FunctionType funcType = (FunctionType) symbol.getType();
             List<SysYParser.ExpContext> args = funcCallExpCtx.expList() != null ? funcCallExpCtx.expList().exp() : new ArrayList<>();
-            if (args.size() != funcType.params.size()) {
+            if (args.size() != funcType.getParams().size()) {
                 ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
                 return null;
             }
             for (int i = 0; i < args.size(); i++) {
                 Type argType = getExpressionType(args.get(i));
-                if (!funcType.params.get(i).isAssignableFrom(argType)) {
+                if (!funcType.getParams().get(i).isAssignableFrom(argType)) {
                     ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
                     return null;
                 }
             }
-            return funcType.returnType;
+            return funcType.getReturnType();
         }
         return null;
     }
@@ -178,7 +177,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         if (funcSymbol != null) {
             FunctionType funcType = (FunctionType) funcSymbol.getType();
             Type returnType = getExpressionType(ctx.exp());
-            if (returnType != null && !funcType.returnType.isAssignableFrom(returnType)) {
+            if (returnType != null && !funcType.getReturnType().isAssignableFrom(returnType)) {
                 ErrorHandler.reportError(ErrorType.RETURN_TYPE_MISMATCH, line);
             }
         }
