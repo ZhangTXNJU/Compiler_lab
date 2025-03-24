@@ -1,5 +1,9 @@
 parser grammar SysYParser;
 
+@header {
+package parser;
+}
+
 options {
     tokenVocab = SysYLexer; // 指定词法分析器
 }

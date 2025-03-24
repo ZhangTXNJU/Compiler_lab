@@ -1,9 +1,10 @@
 import org.antlr.v4.runtime.tree.ParseTree;
-//import SysYParser.*;
+import SysYParser.*;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.ArrayDeque;
 import java.util.List;
+
 
 public class TypeChecker extends SysYParserBaseVisitor<Void> {
     private final Scope globalScope = new Scope(null);
@@ -106,7 +107,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
     }
 
 
-    @Override
+    //@Override
     public Void visitAssignExp(SysYParser.AssignExpContext ctx) {
         String varName = ctx.lVal().IDENT().getText();
         int line = ctx.lVal().IDENT().getSymbol().getLine();
