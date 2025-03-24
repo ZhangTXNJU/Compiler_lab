@@ -1,8 +1,5 @@
 lexer grammar SysYLexer;
 
-@header {
-package lexer;
-}
 // 关键字
 CONST : 'const';
 INT : 'int';
