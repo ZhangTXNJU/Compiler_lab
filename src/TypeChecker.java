@@ -1,13 +1,9 @@
 import org.antlr.v4.runtime.tree.ParseTree;
-import parser.SysYParser;
-import parser.SysYParserBaseVisitor;
-import parser.SysYParserBaseListener;
 
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.ArrayDeque;
 import java.util.List;
-
 
 public class TypeChecker extends SysYParserBaseVisitor<Void> {
     private final Scope globalScope = new Scope(null);
