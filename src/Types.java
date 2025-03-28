@@ -38,17 +38,6 @@ class ArrayType extends Type {
     }
 }
 
-// Void类型，用于表示无返回值的函数
-class VoidType extends Type {
-    private static final VoidType instance = new VoidType();
-    private VoidType() {}
-    public static VoidType getInstance() { return instance; }
-
-    @Override
-    public boolean isAssignableFrom(Type other) {
-        return false; // void类型不能被赋值
-    }
-}
 
 class FunctionType extends Type {
     private final Type returnType;
@@ -74,4 +63,20 @@ class FunctionType extends Type {
                 && params.equals(((FunctionType) other).params);
     }
 }
+
+class VoidType extends Type {
+    private static final VoidType INSTANCE = new VoidType();
+
+    private VoidType() {}
+
+    public static VoidType getInstance() {
+        return INSTANCE;
+    }
+
+    @Override
+    public boolean isAssignableFrom(Type other) {
+        return false;
+    }
+}
+
 

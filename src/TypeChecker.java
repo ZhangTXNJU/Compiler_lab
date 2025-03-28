@@ -12,6 +12,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
     private Scope currentScope = globalScope;
     private final Deque<Scope> scopeStack = new ArrayDeque<>();
     private final List<ErrorType> errors = new ArrayList<>();
+    private Type currentFuncReturnType = null;
+    private boolean hasError = false;
 
     @Override
     public Void visitCompUnit(SysYParser.CompUnitContext ctx) {
@@ -38,13 +40,13 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
 
         if (globalScope.resolve(name) != null) {
             ErrorHandler.reportError(ErrorType.REDEF_FUNC, line, name);
-            errors.add(ErrorType.REDEF_FUNC);
+            hasError = true;
             return null;
         }
 
-        Type returnType = determineReturnType(ctx);
+        currentFuncReturnType = determineReturnType(ctx);
         List<Type> params = determineParams(ctx.funcFParams());
-        FunctionType funcType = new FunctionType(returnType, params);
+        FunctionType funcType = new FunctionType(currentFuncReturnType, params);
         globalScope.declare(new Symbol(name, funcType, line, true));
 
         Scope funcScope = new Scope(currentScope);
@@ -53,6 +55,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
 
         visit(ctx.block());
         scopeStack.pop();
+        currentFuncReturnType = null;
         currentScope = scopeStack.peek();
 
         return null;
@@ -62,12 +65,14 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         printDebugInfo(ctx);
         if (ctx.funcType().getText().equals("int")) {
             return IntType.getInstance();
+        } else if (ctx.funcType().getText().equals("void")) {
+            return VoidType.getInstance();
         }
-        return null; // 这里假设 void 类型暂时不处理，可根据需要完善
+        return null;
     }
 
+
     private List<Type> determineParams(SysYParser.FuncFParamsContext ctx) {
-        //printDebugInfo(ctx);
         List<Type> paramTypes = new ArrayList<>();
         if (ctx != null) {
             for (SysYParser.FuncFParamContext paramCtx : ctx.funcFParam()) {
@@ -90,22 +95,16 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
 
     @Override
     public Void visitBlock(SysYParser.BlockContext ctx) {
-        // 创建一个新的作用域，其父作用域为当前作用域
         printDebugInfo(ctx);
         Scope newScope = new Scope(currentScope);
-        // 将新作用域压入作用域栈
         scopeStack.push(newScope);
-        // 更新当前作用域为新作用域
         currentScope = newScope;
 
-        // 依次访问代码块中的每个节点
         for (ParseTree tree : ctx.blockItem()) {
             visit(tree);
         }
 
-        // 从作用域栈中弹出当前作用域
         scopeStack.pop();
-        // 将当前作用域恢复为父级作用域
         currentScope = scopeStack.peek();
 
         return null;
@@ -127,6 +126,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         int line = ctx.IDENT().getSymbol().getLine();
         if (currentScope.resolve(varName) != null) {
             ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
+            hasError = true;
         } else {
             Type varType;
             if (ctx.constExp().isEmpty()) {
@@ -139,32 +139,35 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         return null;
     }
 
-    @Override
-    public Void visitExp(SysYParser.ExpContext ctx) {
-        // 处理赋值表达式，这里假设赋值表达式是 ExpContext 的一种形式
-        printDebugInfo(ctx);
-        if (ctx.getChildCount() > 1 && ctx.getChild(1).getText().equals("=")) {
-            TerminalNode varNameNode = (TerminalNode) ctx.getChild(0).getChild(0);
-            String varName = varNameNode.getText();
-            int line = varNameNode.getSymbol().getLine();
-            Symbol symbol = currentScope.resolve(varName);
-            if (symbol == null) {
-                ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
-            } else {
-                Type leftType = symbol.getType();
-                Type rightType = getExpressionType(ctx);
-                if (!leftType.isAssignableFrom(rightType)) {
-                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                }
-            }
-        }
-        // 处理其他表达式情况
-        getExpressionType(ctx);
 
+    @Override
+    public Void visitLVal(SysYParser.LValContext ctx) {
+        printDebugInfo(ctx);
+        String varName = ctx.IDENT().getText();
+        int line = ctx.IDENT().getSymbol().getLine();
+        Symbol symbol = currentScope.resolve(varName);
+        if(symbol == null){
+            symbol = globalScope.resolve(varName);
+        }
+        if (symbol == null) {
+            ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
+            hasError = true;
+        } else if (ctx.L_BRACKT() != null && !(symbol.getType() instanceof ArrayType)) {
+            ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
+            hasError = true;
+        }
         return null;
     }
 
-    private Type getExpressionType(SysYParser.ExpContext ctx) {
+    @Override
+    public Void visitExp(SysYParser.ExpContext ctx) {
+        printDebugInfo(ctx);
+        Type expType = getExpType(ctx);
+        // 这里可以添加其他逻辑，如果需要的话
+        return null;
+    }
+
+    private Type getExpType(SysYParser.ExpContext ctx) {
         printDebugInfo(ctx);
         if (ctx.getChildCount() == 1) {
             ParseTree child = ctx.getChild(0);
@@ -173,58 +176,86 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 if (terminalNode.getSymbol().getType() == SysYParser.INTEGER_CONST) {
                     return IntType.getInstance();
                 }
-            } else if (child.getChildCount() > 0 && child.getChild(0).getText().equals(SysYParser.IDENT)) {
-                String name = ((TerminalNode) child.getChild(0)).getText();
-                int line = ((TerminalNode) child.getChild(0)).getSymbol().getLine();
-                Symbol symbol = currentScope.resolve(name);
-                if (symbol == null) {
-                    ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, name);
-                    return null;
-                }
-                if (symbol.isFunction()) {
-                    FunctionType funcType = (FunctionType) symbol.getType();
-                    List<ParseTree> args = new ArrayList<>();
-                    if (child.getChildCount() > 2) {
-                        ParseTree expList = child.getChild(2);
-                        for (int i = 0; i < expList.getChildCount(); i++) {
-                            ParseTree argTree = expList.getChild(i);
-                            if (argTree instanceof SysYParser.ExpContext) {
-                                args.add(argTree);
-                            }
-                        }
-                    }
-                    if (args.size() != funcType.getParams().size()) {
-                        ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
-                        return null;
-                    }
-                    for (int i = 0; i < args.size(); i++) {
-                        Type argType = getExpressionType((SysYParser.ExpContext) args.get(i));
-                        if (!funcType.getParams().get(i).isAssignableFrom(argType)) {
-                            ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
-                            return null;
-                        }
-                    }
-                    return funcType.getReturnType();
-                } else {
-                    return symbol.getType();
-                }
             } else if (child instanceof SysYParser.LValContext) {
+               // visitLVal((SysYParser.LValContext) child);
                 SysYParser.LValContext lValCtx = (SysYParser.LValContext) child;
                 String varName = lValCtx.IDENT().getText();
+                int line = lValCtx.IDENT().getSymbol().getLine();
                 Symbol symbol = currentScope.resolve(varName);
+                if(symbol == null){
+                    symbol = globalScope.resolve(varName);
+                }
                 if (symbol == null) {
-                    int line = lValCtx.IDENT().getSymbol().getLine();
                     ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
+                    return null;
+                }else if(!lValCtx.L_BRACKT().isEmpty()&&!(symbol.getType() instanceof ArrayType)){
+//                    System.out.println("条件"+lValCtx.L_BRACKT());
+//                    System.out.println("条件"+null);
+                    ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
                     return null;
                 }
                 return symbol.getType();
             }
-        } else if (ctx.getChildCount() > 1) {
-            // 处理二元运算符表达式，这里简单假设只有 int 类型参与运算，可根据需要完善
-            Type leftType = getExpressionType((SysYParser.ExpContext) ctx.getChild(0));
-            Type rightType = getExpressionType((SysYParser.ExpContext) ctx.getChild(2));
-            if (leftType != null && rightType != null && leftType.isAssignableFrom(rightType) && leftType instanceof IntType) {
-                return IntType.getInstance();
+        } else {
+            // 处理函数调用和二元表达式
+            if (ctx.getChild(1).getText().equals("(")) {
+                // 处理函数调用
+                String name = ((TerminalNode) ctx.getChild(0)).getText();
+                int line = ((TerminalNode) ctx.getChild(0)).getSymbol().getLine();
+                Symbol symbol = currentScope.resolve(name);
+                if(symbol == null){
+                    symbol = globalScope.resolve(name);
+                }
+                if (symbol == null) {
+                        ErrorHandler.reportError(ErrorType.UNDEF_FUNC, line, name);
+                        hasError = true;
+                        return null;
+                } else if (!symbol.isFunction()) {
+                    ErrorHandler.reportError(ErrorType.NOT_FUNC, line, name);
+                    hasError = true;
+                    return null;
+                }
+                FunctionType funcType = (FunctionType) symbol.getType();
+                List<ParseTree> args = new ArrayList<>();
+                ParseTree expList = ctx.getChild(2);
+                for (int i = 0; i < expList.getChildCount(); i++) {
+                    ParseTree argTree = expList.getChild(i);
+                    if (argTree instanceof SysYParser.ParamContext) {
+                        args.add(argTree);
+                    }
+                }
+                if (args.size() != funcType.getParams().size()) {
+                    ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
+                    hasError = true;
+                    return null;
+                }
+                for (int i = 0; i < args.size(); i++) {
+                    Type argType = getExpType((SysYParser.ExpContext) args.get(i));
+                    if (!funcType.getParams().get(i).isAssignableFrom(argType)) {
+                        ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
+                        hasError = true;
+                        return null;
+                    }
+                }
+                return funcType.getReturnType();
+            } else {
+                // 处理二元表达式
+                Type leftType = getExpType((SysYParser.ExpContext) ctx.getChild(0));
+                Type rightType = getExpType((SysYParser.ExpContext) ctx.getChild(2));
+                if (leftType != null && rightType != null &&!leftType.isAssignableFrom(rightType)) {
+                    if (ctx.getChild(1) instanceof TerminalNode) {
+                        TerminalNode operatorNode = (TerminalNode) ctx.getChild(1);
+                        int line = operatorNode.getSymbol().getLine();
+                        ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, line);
+                        hasError = true;
+                    } else {
+                        int line = ctx.getStart().getLine();
+                        ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, line);
+                        hasError = true;
+                    }
+                    return null;
+                }
+                return leftType;
             }
         }
         return null;
@@ -234,63 +265,49 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
     @Override
     public Void visitStmt(SysYParser.StmtContext ctx) {
         printDebugInfo(ctx);
-        if (ctx.getChildCount() > 0) {
-            if (ctx.RETURN() != null) {//处理RETURN语句，检查和当前函数需要返回的类型是否匹配
-//                String funcName = currentScope.resolve("__current_func__").getName();
-//                int line = ((TerminalNode) ctx.getChild(0)).getSymbol().getLine();
-//                Symbol funcSymbol = globalScope.resolve(funcName);
-//                if (funcSymbol != null) {
-//                    FunctionType funcType = (FunctionType) funcSymbol.getType();
-//                    if (ctx.getChildCount() > 1) {
-//                        Type returnType = getExpressionType((SysYParser.ExpContext) ctx.getChild(1));
-//                        if (returnType != null &&!funcType.getReturnType().isAssignableFrom(returnType)) {
-//                            ErrorHandler.reportError(ErrorType.RETURN_TYPE_MISMATCH, line);
-//                        }
-//                    }
-//                }
-            } else if (ctx.getChild(0) instanceof TerminalNode
-                    && ((TerminalNode) ctx.getChild(0)).getSymbol().getType() == SysYParser.IDENT) {
-                String varOrFuncName = ((TerminalNode) ctx.getChild(0)).getText();
-                int line = ((TerminalNode) ctx.getChild(0)).getSymbol().getLine();
-                Symbol symbol = currentScope.resolve(varOrFuncName);
-                if (symbol == null) {
-                    // 尝试在全局作用域中查找
-                    symbol = globalScope.resolve(varOrFuncName);
-                    if (symbol == null) {
-                        // 如果在全局作用域中也未找到，报错
-                        ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varOrFuncName);
-                    }
-                } else if (symbol.isFunction()) {
-                    // 如果是函数，检查函数调用的参数
-                    if (ctx.getChildCount() > 1) {
-                        FunctionType funcType = (FunctionType) symbol.getType();
-                        List<ParseTree> args = new ArrayList<>();
-                        ParseTree expList = ctx.getChild(1);
-                        for (int i = 0; i < expList.getChildCount(); i++) {
-                            ParseTree argTree = expList.getChild(i);
-                            if (argTree instanceof SysYParser.ExpContext) {
-                                args.add(argTree);
-                            }
-                        }
-                        if (args.size() != funcType.getParams().size()) {
-                            ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
-                        } else {
-                            for (int i = 0; i < args.size(); i++) {
-                                Type argType = getExpressionType((SysYParser.ExpContext) args.get(i));
-                                if (!funcType.getParams().get(i).isAssignableFrom(argType)) {
-                                    ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
-                                }
-                            }
-                        }
-                    }
+        if (ctx.RETURN() != null) {
+            int line = ctx.RETURN().getSymbol().getLine();
+            if (ctx.getChildCount() > 1) {
+                Type returnType = getExpType((SysYParser.ExpContext) ctx.getChild(1));
+                if (returnType != null && currentFuncReturnType != null &&!currentFuncReturnType.isAssignableFrom(returnType)) {
+                    ErrorHandler.reportError(ErrorType.RETURN_TYPE_MISMATCH, line);
+                    hasError = true;
+                }
+            }else if (currentFuncReturnType != null &&!(currentFuncReturnType instanceof VoidType)) {
+                ErrorHandler.reportError(ErrorType.RETURN_TYPE_MISMATCH, line);
+                hasError = true;
+            }
+        } else if (ctx.lVal() != null && ctx.ASSIGN() != null && ctx.exp() != null) {
+            SysYParser.LValContext lValCtx = ctx.lVal();
+            String varName = lValCtx.IDENT().getText();
+            int line = lValCtx.IDENT().getSymbol().getLine();
+            Symbol symbol = currentScope.resolve(varName);
+            if(symbol == null){
+                symbol = globalScope.resolve(varName);
+            }
+            if (symbol == null) {
+                ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
+                hasError = true;
+            } else if (symbol.isFunction()) {
+                ErrorHandler.reportError(ErrorType.INVALID_ASSIGN_LHS, line);
+                hasError = true;
+            } else {
+                Type leftType = symbol.getType();
+                Type rightType = getExpType(ctx.exp());
+                if (!leftType.isAssignableFrom(rightType)) {
+                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                    hasError = true;
                 }
             }
+        }else if (ctx.exp() != null && ctx.getChildCount() == 2) {
+            // 处理形如 exp; 的语句
+            getExpType(ctx.exp());
         }
         return null;
     }
 
     public boolean hasErrors() {
-        return !errors.isEmpty();
+        return hasError;
     }
 
     // 其他visit方法...

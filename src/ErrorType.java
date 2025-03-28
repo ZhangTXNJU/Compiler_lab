@@ -1,15 +1,15 @@
 enum ErrorType {
-    UNDEF_VAR(1, "Undefined variable: %s"),
-    UNDEF_FUNC(2, "Undefined function: %s"),
-    REDEF_VAR(3, "Redefined variable: %s"),
-    REDEF_FUNC(4, "Redefined function: %s"),
-    ASSIGN_TYPE_MISMATCH(5, "Type mismatched for assignment."),
-    OP_TYPE_MISMATCH(6, "Type mismatched for operands."),
-    RETURN_TYPE_MISMATCH(7, "Type mismatched for return."),
+    UNDEF_VAR(1, "Undefined variable: %s."),
+    UNDEF_FUNC(2, "Undefined function: %s."),
+    REDEF_VAR(3, "Redefined variable: %s."),
+    REDEF_FUNC(4, "Redefined function: %s."),
+    ASSIGN_TYPE_MISMATCH(5, "type.Type mismatched for assignment."),
+    OP_TYPE_MISMATCH(6, "type.Type mismatched for operands."),
+    RETURN_TYPE_MISMATCH(7, "type.Type mismatched for return."),
     PARAM_MISMATCH(8, "Function is not applicable for arguments."),
-    NOT_ARRAY(9, "Not an array: %s"),
-    NOT_FUNC(10, "Not a function: %s"),
-    INVALID_ASSIGN_LHS(11, "The left - hand side of an assignment must be a variable.");
+    NOT_ARRAY(9, "Not an array: %s."),
+    NOT_FUNC(10, "Not a function: %s."),
+    INVALID_ASSIGN_LHS(11, "The left-hand side of an assignment must be a variable.");
 
     private final int code;
     private final String messageTemplate;
