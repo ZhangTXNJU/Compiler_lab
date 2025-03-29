@@ -24,15 +24,13 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
     }
 
     private void printDebugInfo(ParseTree ctx) {
-        /*
+
         String nodeType = ctx.getClass().getSimpleName();
         String nodeText = ctx.getText();
         int line = ctx instanceof ParserRuleContext ? ((ParserRuleContext) ctx).getStart().getLine() : -1;
         System.out.println("当前节点类型: " + nodeType);
         System.out.println("节点文本: " + nodeText);
         System.out.println("行号: " + line);
-
-        */
     }
 
     @Override
