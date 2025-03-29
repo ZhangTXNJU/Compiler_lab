@@ -44,14 +44,15 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             return null;
         }
 
+        Scope funcScope = new Scope(currentScope);
+        scopeStack.push(funcScope);
+        currentScope = funcScope;
+
         currentFuncReturnType = determineReturnType(ctx);
         List<Type> params = determineParams(ctx.funcFParams());
         FunctionType funcType = new FunctionType(currentFuncReturnType, params);
         globalScope.declare(new Symbol(name, funcType, line, true));
 
-        Scope funcScope = new Scope(currentScope);
-        scopeStack.push(funcScope);
-        currentScope = funcScope;
 
         visit(ctx.block());
         scopeStack.pop();
@@ -73,14 +74,16 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
 
 
     private List<Type> determineParams(SysYParser.FuncFParamsContext ctx) {
+
         List<Type> paramTypes = new ArrayList<>();
         if (ctx != null) {
             for (SysYParser.FuncFParamContext paramCtx : ctx.funcFParam()) {
                 Type paramType;
-                if (paramCtx.bType().getText().equals("int")) {
-                    if (paramCtx.L_BRACKT() != null) {
-                        // 数组类型，这里简单假设只有一维数组，可根据实际完善
-                        paramType = new ArrayType(IntType.getInstance(), 1);
+                if (paramCtx.bType().getChild(0).getText().equals("int")) {
+                    if (!paramCtx.L_BRACKT().isEmpty()) {
+                        int dimensions = paramCtx.L_BRACKT().size();
+                       //处理数组类型，获取数组dimensions
+                        paramType = new ArrayType(IntType.getInstance(), dimensions);
                     } else {
                         paramType = IntType.getInstance();
                     }
@@ -88,10 +91,22 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     paramType = null; // 目前只支持 int 类型，其他类型暂不处理
                 }
                 paramTypes.add(paramType);
+
+                String varName = paramCtx.IDENT().getText();
+                int line = paramCtx.IDENT().getSymbol().getLine();
+                if (currentScope.resolve(varName) != null ||
+                        globalScope.resolve(varName) != null) {
+                    ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
+                    hasError = true;
+                } else {
+                    currentScope.declare(new Symbol(varName, paramType, line, false));
+                }
+
             }
         }
         return paramTypes;
     }
+
 
     @Override
     public Void visitBlock(SysYParser.BlockContext ctx) {
@@ -124,20 +139,38 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         printDebugInfo(ctx);
         String varName = ctx.IDENT().getText();
         int line = ctx.IDENT().getSymbol().getLine();
-        if (currentScope.resolve(varName) != null) {
+        if (currentScope.resolve(varName) != null ||
+                globalScope.resolve(varName) != null) {
             ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
             hasError = true;
         } else {
             Type varType;
+            boolean isIntType = true; // 用于标记是否为 int 类型
             if (ctx.constExp().isEmpty()) {
                 varType = IntType.getInstance();
             } else {
                 varType = new ArrayType(IntType.getInstance(), ctx.constExp().size());
+                isIntType = false;
             }
             currentScope.declare(new Symbol(varName, varType, line, false));
+
+            // 检查是否存在等号和初始值
+            if (ctx.ASSIGN() != null && ctx.initVal() != null) {
+                if (isIntType) {
+                    ParseTree initValTree = ctx.initVal().getChild(0);
+                    if (initValTree instanceof SysYParser.ExpContext) {
+                        Type initValType = getExpType((SysYParser.ExpContext) initValTree);
+                        if (initValType != null &&!(initValType instanceof IntType)) {
+                            ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                            hasError = true;
+                        }
+                    }
+                }
+            }
         }
         return null;
     }
+
 
 
     @Override
@@ -146,18 +179,36 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         String varName = ctx.IDENT().getText();
         int line = ctx.IDENT().getSymbol().getLine();
         Symbol symbol = currentScope.resolve(varName);
-        if(symbol == null){
+        if (symbol == null) {
             symbol = globalScope.resolve(varName);
         }
         if (symbol == null) {
             ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
             hasError = true;
-        } else if (ctx.L_BRACKT() != null && !(symbol.getType() instanceof ArrayType)) {
-            ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
-            hasError = true;
+        } else {
+            Type type = symbol.getType();
+            List<TerminalNode> lBracktList = ctx.L_BRACKT();
+            int bracketCount = lBracktList.size(); // 获取左方括号的数量，即下标访问的维数
+
+            if (type instanceof ArrayType) {
+                ArrayType arrayType = (ArrayType) type;
+                int arrayDimensions = arrayType.getDimensions(); // 获取数组的维数
+
+                if (bracketCount > arrayDimensions) {
+                    // 下标访问的维数超过了数组的维数，报告错误
+                    ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
+                    hasError = true;
+                }
+            } else if (bracketCount > 0) {
+                // 尝试对非数组类型使用下标访问，报告错误
+                ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
+                hasError = true;
+            }
         }
         return null;
     }
+
+
 
     @Override
     public Void visitExp(SysYParser.ExpContext ctx) {
@@ -188,7 +239,28 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
                     return null;
                 } else if (!lValCtx.L_BRACKT().isEmpty() &&!(symbol.getType() instanceof ArrayType)) {
-                    ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
+                    Type type = symbol.getType();
+                    List<TerminalNode> lBracktList = lValCtx.L_BRACKT();
+                    int bracketCount = lBracktList.size(); // 获取左方括号的数量，即下标访问的维数
+
+                    if (type instanceof ArrayType) {//handle array type,返回是什么类型
+                        ArrayType arrayType = (ArrayType) type;
+                        int arrayDimensions = arrayType.getDimensions(); // 获取数组的维数
+
+                        if (bracketCount > arrayDimensions) {
+                            // 下标访问的维数超过了数组的维数，报告错误
+                            ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
+                            hasError = true;
+                        } else if(bracketCount == arrayDimensions){
+                            return arrayType.getElementType();
+                        }else{
+                            return new ArrayType(arrayType.getElementType(),arrayDimensions - bracketCount);
+                        }
+                    } else if (bracketCount > 0) {
+                        // 尝试对非数组类型使用下标访问，报告错误
+                        ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
+                        hasError = true;
+                    }
                     return null;
                 }
                 return symbol.getType();
@@ -210,21 +282,21 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 } else if (!symbol.isFunction()) {//对非函数类型的IDENT后面加括号
                     ErrorHandler.reportError(ErrorType.NOT_FUNC, line, name);
                     hasError = true;
-                    return null;
+                    return symbol.getType();
                 }
                 FunctionType funcType = (FunctionType) symbol.getType();
                 List<ParseTree> args = new ArrayList<>();
                 ParseTree expList = ctx.getChild(2);
                 for (int i = 0; i < expList.getChildCount(); i++) {
                     ParseTree argTree = expList.getChild(i);
-                    if (argTree instanceof SysYParser.ExpContext) {
+                    if (argTree instanceof SysYParser.ParamContext) {
                         args.add(argTree);
                     }
                 }
                 if (args.size() != funcType.getParams().size()) {
                     ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
                     hasError = true;
-                    return null;
+                    return funcType.getReturnType();
                 }
                 for (int i = 0; i < args.size(); i++) {
                     if (args.get(i) instanceof SysYParser.ExpContext) {
@@ -232,12 +304,12 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         if (!funcType.getParams().get(i).isAssignableFrom(argType)) {
                             ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
                             hasError = true;
-                            return null;
+                            return funcType.getReturnType();
                         }
                     } else {
 //                        ErrorHandler.reportError(ErrorType.INVALID_ARG_TYPE, line);
 //                        hasError = true;
-                        return null;
+                        return funcType.getReturnType();
                     }
                 }
                 return funcType.getReturnType();
@@ -335,6 +407,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             String varName = lValCtx.IDENT().getText();
             int line = lValCtx.IDENT().getSymbol().getLine();
             Symbol symbol = currentScope.resolve(varName);
+            visitLVal(lValCtx);
             if(symbol == null){
                 symbol = globalScope.resolve(varName);
             }
@@ -345,6 +418,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 ErrorHandler.reportError(ErrorType.INVALID_ASSIGN_LHS, line);
                 hasError = true;
             } else {
+
                 Type leftType = symbol.getType();
                 Type rightType = getExpType(ctx.exp());
                 if (!leftType.isAssignableFrom(rightType)) {

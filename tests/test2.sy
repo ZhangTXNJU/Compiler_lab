@@ -1,6 +1,16 @@
-void a() {}
-
-int main() {
-    int a = 1;
-    int b = a(c);
+int func(){
+ return 0;
 }
+
+int main(int k) {
+   int a = func(0);
+   a = func(1);
+   a = c();
+   a=k;
+   a=func();
+   int b;
+   int m = func;
+   int arr[1][2][3] ;
+   int j = arr[1];
+
+   }

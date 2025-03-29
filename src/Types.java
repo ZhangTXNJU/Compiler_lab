@@ -36,6 +36,14 @@ class ArrayType extends Type {
         }
         return false;
     }
+
+    public Type getElementType() {
+        return elementType;
+    }
+
+    public int getDimensions() {
+        return dimensions;
+    }
 }
 
 
