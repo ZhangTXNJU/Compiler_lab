@@ -54,8 +54,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         FunctionType funcType = new FunctionType(currentFuncReturnType, params);
         globalScope.declare(new Symbol(name, funcType, line, true));
 
-
-        visit(ctx.block());
+        visitFuncBlock(ctx.block());
         scopeStack.pop();
         currentFuncReturnType = null;
         currentScope = scopeStack.peek();
@@ -95,8 +94,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
 
                 String varName = paramCtx.IDENT().getText();
                 int line = paramCtx.IDENT().getSymbol().getLine();
-                if (currentScope.resolve(varName) != null ||
-                        globalScope.resolve(varName) != null) {
+                if (currentScope.resolveCurrentScope(varName) != null ) {
                     ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
                     hasError = true;
                 } else {
@@ -126,6 +124,13 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         return null;
     }
 
+    //this function is used to visit the blockItem for function, which is different from the visitBlock
+    public void visitFuncBlock(SysYParser.BlockContext ctx){
+        for (ParseTree tree : ctx.blockItem()) {
+            visit(tree);
+        }
+    }
+
     @Override
     public Void visitVarDecl(SysYParser.VarDeclContext ctx) {
         printDebugInfo(ctx);
@@ -140,8 +145,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         printDebugInfo(ctx);
         String varName = ctx.IDENT().getText();
         int line = ctx.IDENT().getSymbol().getLine();
-        if (currentScope.resolve(varName) != null ||
-                globalScope.resolve(varName) != null) {
+        if (currentScope.resolveCurrentScope(varName) != null ) {
             ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
             hasError = true;
         } else {
@@ -223,10 +227,14 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         printDebugInfo(ctx);
         if (ctx.getChildCount() == 1) {
             ParseTree child = ctx.getChild(0);
-            if (child instanceof TerminalNode) {
-                TerminalNode terminalNode = (TerminalNode) child;
-                if (terminalNode.getSymbol().getType() == SysYParser.INTEGER_CONST) {
-                    return IntType.getInstance();
+            if (child instanceof SysYParser.NumberContext) {
+                SysYParser.NumberContext numberCtx = (SysYParser.NumberContext) child;
+                // 进一步检查 numberCtx 下的子节点是否为常量整数
+                if (numberCtx.getChildCount() == 1 && numberCtx.getChild(0) instanceof TerminalNode) {
+                    TerminalNode terminalNode = (TerminalNode) numberCtx.getChild(0);
+                    if (terminalNode.getSymbol().getType() == SysYParser.INTEGER_CONST) {
+                        return IntType.getInstance();
+                    }
                 }
             } else if (child instanceof SysYParser.LValContext) {
                 SysYParser.LValContext lValCtx = (SysYParser.LValContext) child;
@@ -314,7 +322,18 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     }
                 }
                 return funcType.getReturnType();
-            } else {
+            } else if(ctx.getChild(0) instanceof SysYParser.UnaryOpContext
+            && ctx.getChild(1) instanceof SysYParser.ExpContext
+            &&ctx.getChildCount() == 2){
+            //判断形如 x = -a;这样的表达式右边
+                Type expType = getExpType((SysYParser.ExpContext) ctx.getChild(1));
+                if(expType != null && !(expType instanceof IntType)){
+                    ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
+                    hasError = true;
+                }
+                return expType;
+
+            }else {
                 // 处理二元表达式
                 ParseTree leftChild = ctx.getChild(0);
                 ParseTree rightChild = ctx.getChild(2);
@@ -408,7 +427,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             String varName = lValCtx.IDENT().getText();
             int line = lValCtx.IDENT().getSymbol().getLine();
             Symbol symbol = currentScope.resolve(varName);
-            visitLVal(lValCtx);
+            //visitLVal(lValCtx);
             if(symbol == null){
                 symbol = globalScope.resolve(varName);
             }
@@ -430,6 +449,10 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         }else if (ctx.exp() != null && ctx.getChildCount() == 2) {
             // 处理形如 exp; 的语句
             getExpType(ctx.exp());
+        }else {
+            for (int i = 0; i < ctx.getChildCount(); i++) {
+                visit(ctx.getChild(i));
+            }
         }
         return null;
     }

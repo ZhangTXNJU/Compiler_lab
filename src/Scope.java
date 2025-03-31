@@ -25,4 +25,9 @@ public class Scope {
         }
         return null;
     }
+
+    public Symbol resolveCurrentScope(String name) {
+        return symbols.get(name);
+    }
+    
 }
