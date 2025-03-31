@@ -1,7 +1,7 @@
 enum ErrorType {
     //UNDEF_VAR(1, "Undefined variable: %s."),//ok
-    UNDEF_FUNC(2, "Undefined function: %s."),
-    //REDEF_VAR(3, "Redefined variable: %s."),
+    //UNDEF_FUNC(2, "Undefined function: %s."),
+    //REDEF_VAR(3, "Redefined variable: %s."),/ok
     REDEF_FUNC(4, "Redefined function: %s."),
     ASSIGN_TYPE_MISMATCH(5, "type.Type mismatched for assignment."),//ok-hard5
     //OP_TYPE_MISMATCH(6, "type.Type mismatched for operands."),//ok

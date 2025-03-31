@@ -296,8 +296,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     symbol = globalScope.resolve(name);
                 }
                 if (symbol == null) {
-                    ErrorHandler.reportError(ErrorType.UNDEF_FUNC, line, name);
-                    hasError = true;
+//                    ErrorHandler.reportError(ErrorType.UNDEF_FUNC, line, name);
+//                    hasError = true;
                     return null;
                 } else if (!symbol.isFunction()) {//对非函数类型的IDENT后面加括号
                     ErrorHandler.reportError(ErrorType.NOT_FUNC, line, name);
