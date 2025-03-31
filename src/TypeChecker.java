@@ -512,5 +512,84 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         return hasError;
     }
 
+    @Override
+    public Void visitConstDecl(SysYParser.ConstDeclContext ctx) {
+        printDebugInfo(ctx);
+        // Similar to visitVarDecl, visit each constDef
+        for (ParseTree tree : ctx.constDef()) {
+            visit(tree);
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitConstDef(SysYParser.ConstDefContext ctx) {
+        printDebugInfo(ctx);
+        String constName = ctx.IDENT().getText();
+        int line = ctx.IDENT().getSymbol().getLine();
+
+        if (currentScope.resolveCurrentScope(constName) != null) {
+            ErrorHandler.reportError(ErrorType.REDEF_VAR, line, constName);
+            hasError = true;
+        } else {
+            Type constType;
+            if (ctx.constExp().isEmpty()) {
+                constType = IntType.getInstance();
+            } else {
+                constType = new ArrayType(IntType.getInstance(), ctx.constExp().size());
+            }
+            currentScope.declare(new Symbol(constName, constType, line, false));
+
+            // Check initialization value
+            ParseTree initValTree = ctx.constInitVal().getChild(0);
+            if (initValTree instanceof SysYParser.ConstExpContext) {
+                Type initValType = getExpType(((SysYParser.ConstExpContext) initValTree).exp());
+                if (initValType != null) {
+                    // Check if initialization type matches const type
+                    if (constType instanceof IntType && !(initValType instanceof IntType)) {
+                        ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                        hasError = true;
+                    } else if (constType instanceof ArrayType && !(initValType instanceof ArrayType)) {
+                        ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                        hasError = true;
+                    }
+                }
+            } else {
+                if (constType instanceof IntType) {
+                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                    hasError = true;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitConstInitVal(SysYParser.ConstInitValContext ctx) {
+        printDebugInfo(ctx);
+        if (ctx.constExp() != null) {
+            visit(ctx.constExp());
+        } else {
+            // Handle array initialization
+            for (SysYParser.ConstInitValContext initVal : ctx.constInitVal()) {
+                visit(initVal);
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public Void visitConstExp(SysYParser.ConstExpContext ctx) {
+        printDebugInfo(ctx);
+        if (ctx.exp() != null) {
+            Type expType = getExpType(ctx.exp());
+            if (expType != null && !(expType instanceof IntType)) {
+                ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
+                hasError = true;
+            }
+        }
+        return null;
+    }
+
     // 其他visit方法...
 }

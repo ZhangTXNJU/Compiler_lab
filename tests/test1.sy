@@ -1,11 +1,12 @@
-int a() {
-    return 10;
+int main() {
+  int a;
+  {
+    return a;
+  }
 }
 
-int main() {
-    int a = 3;
-    int b = 4;
-    a = 5;
-    a = b;
-    return a;
+int c;
+
+int func() {
+  return c + main();
 }
