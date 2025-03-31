@@ -166,17 +166,17 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     if (initValType != null) {
                         // Check if initialization type matches variable type
                         if (varType instanceof IntType && !(initValType instanceof IntType)) {
-                            ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                            hasError = true;
+//                            ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+//                            hasError = true;
                         } else if (varType instanceof ArrayType && !(initValType instanceof ArrayType)) {
-                            ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                            hasError = true;
+//                            ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+//                            hasError = true;
                         }
                     }
                 }else {
                     if(varType instanceof IntType){
-                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                    hasError = true;
+//                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+//                    hasError = true;
                 }
                 }
             }
@@ -462,8 +462,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 }
                 Type rightType = getExpType(ctx.exp());
                 if (!leftType.isAssignableFrom(rightType)) {
-                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                    hasError = true;
+//                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+//                    hasError = true;
                 }
             }
         }else if (ctx.exp() != null && ctx.getChildCount() == 2) {
@@ -556,17 +556,17 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 if (initValType != null) {
                     // Check if initialization type matches const type
                     if (constType instanceof IntType && !(initValType instanceof IntType)) {
-                        ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                        hasError = true;
+//                        ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+//                        hasError = true;
                     } else if (constType instanceof ArrayType && !(initValType instanceof ArrayType)) {
-                        ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                        hasError = true;
+//                        ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+//                        hasError = true;
                     }
                 }
             } else {
                 if (constType instanceof IntType) {
-                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                    hasError = true;
+//                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+//                    hasError = true;
                 }
             }
         }
