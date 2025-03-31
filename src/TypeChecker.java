@@ -40,8 +40,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         int line = ctx.IDENT().getSymbol().getLine();
 
         if (globalScope.resolve(name) != null) {
-            ErrorHandler.reportError(ErrorType.REDEF_FUNC, line, name);
-            hasError = true;
+//            ErrorHandler.reportError(ErrorType.REDEF_FUNC, line, name);
+//            hasError = true;
             return null;
         }
 
