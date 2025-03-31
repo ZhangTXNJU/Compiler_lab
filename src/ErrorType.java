@@ -7,8 +7,8 @@ enum ErrorType {
     //OP_TYPE_MISMATCH(6, "type.Type mismatched for operands."),//ok
     //RETURN_TYPE_MISMATCH(7, "type.Type mismatched for return."),//ok
     //PARAM_MISMATCH(8, "Function is not applicable for arguments."),//has to do with hard3 but only 5 points
-    //NOT_ARRAY(9, "Not an array: %s."),
-    NOT_FUNC(10, "Not a function: %s."),
+    //NOT_ARRAY(9, "Not an array: %s."),//ok -normal9 这个本来就是满分
+    //NOT_FUNC(10, "Not a function: %s."),
     INVALID_ASSIGN_LHS(11, "The left-hand side of an assignment must be a variable.");
 
     private final int code;
