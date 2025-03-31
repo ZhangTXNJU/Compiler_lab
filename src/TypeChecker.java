@@ -314,16 +314,16 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     }
                 }
                 if (args.size() != funcType.getParams().size()) {
-                    ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
-                    hasError = true;
+//                    ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
+//                    hasError = true;
                     return funcType.getReturnType();
                 }
                 for (int i = 0; i < args.size(); i++) {
                     if (args.get(i) instanceof SysYParser.ParamContext) {
                         Type argType = getExpType((SysYParser.ExpContext) args.get(i).getChild(0));
                         if (!funcType.getParams().get(i).isAssignableFrom(argType)) {
-                            ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
-                            hasError = true;
+//                            ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
+//                            hasError = true;
                             return funcType.getReturnType();
                         }
                     } else {
