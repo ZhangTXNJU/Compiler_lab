@@ -4,7 +4,7 @@ enum ErrorType {
     REDEF_VAR(3, "Redefined variable: %s."),
     REDEF_FUNC(4, "Redefined function: %s."),
     ASSIGN_TYPE_MISMATCH(5, "type.Type mismatched for assignment."),
-    OP_TYPE_MISMATCH(6, "type.Type mismatched for operands."),
+    //OP_TYPE_MISMATCH(6, "type.Type mismatched for operands."),
     RETURN_TYPE_MISMATCH(7, "type.Type mismatched for return."),
     PARAM_MISMATCH(8, "Function is not applicable for arguments."),
     NOT_ARRAY(9, "Not an array: %s."),

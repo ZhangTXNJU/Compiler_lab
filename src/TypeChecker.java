@@ -337,8 +337,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             //判断形如 x = -a;这样的表达式右边
                 Type expType = getExpType((SysYParser.ExpContext) ctx.getChild(1));
                 if(!(expType instanceof IntType)){
-                    ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
-                    hasError = true;
+//                    ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
+//                    hasError = true;
                 }
                 return expType;
 
@@ -400,10 +400,12 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     if (ctx.getChild(1) instanceof TerminalNode) {
                         TerminalNode operatorNode = (TerminalNode) ctx.getChild(1);
                         int line = operatorNode.getSymbol().getLine();
-                        ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, line);
+//                        ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, line);
+//                        hasError = true;
                     } else {
                         int line = ctx.getStart().getLine();
-                        ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, line);
+//                        ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, line);
+//                        hasError = true;
                     }
                     hasError = true;
                     return null;
@@ -494,8 +496,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             return null;
         }
         if (!(leftType instanceof IntType) || !(rightType instanceof IntType)) {
-            ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
-            hasError = true;
+//            ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
+//            hasError = true;
             return null;
         }
 
@@ -508,8 +510,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         Type condType = getCondType(ctx);
 
         if (condType != null && !(condType instanceof IntType)) {
-            ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
-            hasError = true;
+//            ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
+//            hasError = true;
         }
 
         return null;
@@ -591,8 +593,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         if (ctx.exp() != null) {
             Type expType = getExpType(ctx.exp());
             if (expType != null && !(expType instanceof IntType)) {
-                ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
-                hasError = true;
+//                ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
+//                hasError = true;
             }
         }
         return null;
