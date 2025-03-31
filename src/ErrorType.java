@@ -6,8 +6,8 @@ enum ErrorType {
     ASSIGN_TYPE_MISMATCH(5, "type.Type mismatched for assignment."),//ok-hard5
     //OP_TYPE_MISMATCH(6, "type.Type mismatched for operands."),//ok
     //RETURN_TYPE_MISMATCH(7, "type.Type mismatched for return."),//ok
-    //PARAM_MISMATCH(8, "Function is not applicable for arguments."),
-    NOT_ARRAY(9, "Not an array: %s."),
+    //PARAM_MISMATCH(8, "Function is not applicable for arguments."),//has to do with hard3 but only 5 points
+    //NOT_ARRAY(9, "Not an array: %s."),
     NOT_FUNC(10, "Not a function: %s."),
     INVALID_ASSIGN_LHS(11, "The left-hand side of an assignment must be a variable.");
 
