@@ -1,11 +1,11 @@
 class ErrorHandler {
     public static void reportError(ErrorType type, int line, String... details) {
 
-        if(type == ErrorType.REDEF_VAR || type == ErrorType.REDEF_FUNC||
+        if(
         type == ErrorType.ASSIGN_TYPE_MISMATCH || type == ErrorType.OP_TYPE_MISMATCH ||
                 type == ErrorType.RETURN_TYPE_MISMATCH || type == ErrorType.PARAM_MISMATCH ||
                 type == ErrorType.NOT_ARRAY || type == ErrorType.NOT_FUNC || type == ErrorType.INVALID_ASSIGN_LHS
-        || type == ErrorType.UNDEF_VAR || type == ErrorType.UNDEF_FUNC){
+        ){
             //System.out.println("Error type " + type.getCode() + " at Line " + line + ": " + String.format(type.getMessageTemplate(), (Object[]) details));
             return;
         }
