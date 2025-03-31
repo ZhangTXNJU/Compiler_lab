@@ -254,7 +254,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 if (symbol == null) {
                     ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
                     return null;
-                } else if (!lValCtx.L_BRACKT().isEmpty() &&!(symbol.getType() instanceof ArrayType)) {
+                } else if (!lValCtx.L_BRACKT().isEmpty()) {//只要有 [ 存在，就检查
+                    //1.是否对非数组使用下标2.是否对数组使用下表越界，如果未月届就返回对应维数的数组类型
                     Type type = symbol.getType();
                     List<TerminalNode> lBracktList = lValCtx.L_BRACKT();
                     int bracketCount = lBracktList.size(); // 获取左方括号的数量，即下标访问的维数
@@ -268,7 +269,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                             ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
                             hasError = true;
                         } else if(bracketCount == arrayDimensions){
-                            return arrayType.getElementType();
+                            return IntType.getInstance();
                         }else{
                             return new ArrayType(arrayType.getElementType(),arrayDimensions - bracketCount);
                         }
@@ -278,7 +279,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         hasError = true;
                     }
                     return null;
-                } else if(lValCtx.isEmpty()&&symbol.getType() instanceof ArrayType){
+                } else if(lValCtx.L_BRACKT().isEmpty()&&symbol.getType() instanceof ArrayType){
                     return symbol.getType();
                 }
                 return symbol.getType();

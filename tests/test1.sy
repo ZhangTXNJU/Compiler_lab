@@ -1,12 +1,5 @@
-int main() {
-  int a;
-  {
-    return a;
-  }
-}
+int k[2][2];
 
-int c;
-
-int func() {
-  return c + main();
+int main(){
+    return k[1][2];
 }
