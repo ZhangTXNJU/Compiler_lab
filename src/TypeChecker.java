@@ -254,6 +254,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 }
                 if (symbol == null) {
                     ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
+                    hasError = true;
                     return null;
                 } else if (!lValCtx.L_BRACKT().isEmpty()) {//只要有 [ 存在，就检查
                     //1.是否对非数组使用下标2.是否对数组使用下表越界，如果未月届就返回对应维数的数组类型
@@ -363,6 +364,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         }
                         if (symbol == null) {
                             ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
+                            hasError = true;
                             return null;
                         }
                         leftType = symbol.getType();
@@ -387,6 +389,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         }
                         if (symbol == null) {
                             ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
+                            hasError = true;
                             return null;
                         }
                         rightType = symbol.getType();

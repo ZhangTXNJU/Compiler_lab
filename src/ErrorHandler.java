@@ -5,17 +5,18 @@ class ErrorHandler {
 
 
         if(
-            type == ErrorType.UNDEF_VAR
-//            || type == ErrorType.UNDEF_FUNC
+//            type == ErrorType.UNDEF_VAR//hard 0! normal 8 (2 points)
+//        type == ErrorType.UNDEF_FUNC
 //            || type == ErrorType.REDEF_VAR
 //            || type == ErrorType.REDEF_FUNC
-//            || type == ErrorType.NOT_ARRAY
-//            || type == ErrorType.NOT_FUNC
+                       type == ErrorType.NOT_ARRAY||
+               type == ErrorType.NOT_FUNC
 //            || type == ErrorType.INVALID_ASSIGN_LHS
 //            || type == ErrorType.PARAM_MISMATCH
 //            || type == ErrorType.ASSIGN_TYPE_MISMATCH
 //            || type == ErrorType.OP_TYPE_MISMATCH
 //            || type == ErrorType.RETURN_TYPE_MISMATCH
+
         ){
             //System.out.println("Error type " + type.getCode() + " at Line " + line + ": " + String.format(type.getMessageTemplate(), (Object[]) details));
             return;
