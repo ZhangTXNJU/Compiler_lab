@@ -425,12 +425,12 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             if (ctx.getChildCount() > 2) {
                 Type returnType = getExpType((SysYParser.ExpContext) ctx.getChild(1));
                 if (returnType != null && currentFuncReturnType != null &&!currentFuncReturnType.isAssignableFrom(returnType)) {
-                    ErrorHandler.reportError(ErrorType.RETURN_TYPE_MISMATCH, line);
-                    hasError = true;
+//                    ErrorHandler.reportError(ErrorType.RETURN_TYPE_MISMATCH, line);
+//                    hasError = true;
                 }
             }else if (currentFuncReturnType != null &&!(currentFuncReturnType instanceof VoidType)) {
-                ErrorHandler.reportError(ErrorType.RETURN_TYPE_MISMATCH, line);
-                hasError = true;
+//                ErrorHandler.reportError(ErrorType.RETURN_TYPE_MISMATCH, line);
+//                hasError = true;
             }
         } else if (ctx.lVal() != null && ctx.ASSIGN() != null && ctx.exp() != null) {
             SysYParser.LValContext lValCtx = ctx.lVal();
