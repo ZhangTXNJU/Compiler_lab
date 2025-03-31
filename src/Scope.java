@@ -11,7 +11,7 @@ public class Scope {
 
     public void declare(Symbol symbol) {
         if (symbols.containsKey(symbol.getName())) {
-            ErrorHandler.reportError(ErrorType.REDEF_VAR, symbol.getLine(), symbol.getName());
+            //ErrorHandler.reportError(ErrorType.REDEF_VAR, symbol.getLine(), symbol.getName());
         }
         symbols.put(symbol.getName(), symbol);
     }

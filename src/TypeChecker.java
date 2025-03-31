@@ -95,8 +95,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 String varName = paramCtx.IDENT().getText();
                 int line = paramCtx.IDENT().getSymbol().getLine();
                 if (currentScope.resolveCurrentScope(varName) != null ) {
-                    ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
-                    hasError = true;
+//                    ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
+//                    hasError = true;
                 } else {
                     currentScope.declare(new Symbol(varName, paramType, line, false));
                 }
@@ -146,8 +146,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         int line = ctx.IDENT().getSymbol().getLine();
         //现检查是否重复定义
         if (currentScope.resolveCurrentScope(varName) != null) {
-            ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
-            hasError = true;
+//            ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
+//            hasError = true;
         } else {
             Type varType;
             if (ctx.constExp().isEmpty()) {
@@ -538,8 +538,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         int line = ctx.IDENT().getSymbol().getLine();
 
         if (currentScope.resolveCurrentScope(constName) != null) {
-            ErrorHandler.reportError(ErrorType.REDEF_VAR, line, constName);
-            hasError = true;
+//            ErrorHandler.reportError(ErrorType.REDEF_VAR, line, constName);
+//            hasError = true;
         } else {
             Type constType;
             if (ctx.constExp().isEmpty()) {
