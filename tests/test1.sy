@@ -1,8 +1,7 @@
 
 int func(int a,int b){
     int c[1][2];
-    int p[1][2][3];
-    p[1] = c;
+    c[1][2] = 1;
     return a + b ;
 }
 

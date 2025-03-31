@@ -144,7 +144,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         printDebugInfo(ctx);
         String varName = ctx.IDENT().getText();
         int line = ctx.IDENT().getSymbol().getLine();
-
+        //现检查是否重复定义
         if (currentScope.resolveCurrentScope(varName) != null) {
             ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
             hasError = true;
@@ -154,6 +154,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 varType = IntType.getInstance();
             } else {
                 varType = new ArrayType(IntType.getInstance(), ctx.constExp().size());
+                System.out.println("ctx.constExp.size:"+ctx.constExp().size());
             }
             currentScope.declare(new Symbol(varName, varType, line, false));
 
@@ -165,17 +166,17 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     if (initValType != null) {
                         // Check if initialization type matches variable type
                         if (varType instanceof IntType && !(initValType instanceof IntType)) {
-        //                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-        //                    hasError = true;
+                            ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                            hasError = true;
                         } else if (varType instanceof ArrayType && !(initValType instanceof ArrayType)) {
-        //                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-        //                    hasError = true;
+                            ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                            hasError = true;
                         }
                     }
                 }else {
                     if(varType instanceof IntType){
-        //            ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-        //            hasError = true;
+                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                    hasError = true;
                 }
                 }
             }
@@ -326,8 +327,6 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                             return funcType.getReturnType();
                         }
                     } else {
-//                        ErrorHandler.reportError(ErrorType.INVALID_ARG_TYPE, line);
-//                        hasError = true;
                         return funcType.getReturnType();
                     }
                 }
@@ -369,7 +368,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         leftType = symbol.getType();
                     }
                 } else {
-                    //ErrorHandler.reportError(ErrorType.INVALID_EXP_TYPE, ctx.getStart().getLine());
+
                     return null;
                 }
 
@@ -393,7 +392,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         rightType = symbol.getType();
                     }
                 } else {
-                    //ErrorHandler.reportError(ErrorType.INVALID_EXP_TYPE, ctx.getStart().getLine());
+
                     return null;
                 }
 
@@ -436,7 +435,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             String varName = lValCtx.IDENT().getText();
             int line = lValCtx.IDENT().getSymbol().getLine();
             Symbol symbol = currentScope.resolve(varName);
-            //visitLVal(lValCtx);
+
             if(symbol == null){
                 symbol = globalScope.resolve(varName);
             }
@@ -450,12 +449,19 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
 
                 Type leftType = symbol.getType();
                 if(leftType instanceof ArrayType){
-                    leftType = new ArrayType(IntType.getInstance(),((ArrayType) leftType).getDimensions() - lValCtx.L_BRACKT().size());
+
+//                    System.out.println("dimentions:"+ ((ArrayType) leftType).getDimensions());
+//                    System.out.println("l_brackts::"+lValCtx.L_BRACKT().size());
+                    if(((ArrayType) leftType).getDimensions() - lValCtx.L_BRACKT().size() == 0){
+                        leftType = IntType.getInstance();
+                    }else{
+                        leftType = new ArrayType(IntType.getInstance(),((ArrayType) leftType).getDimensions() - lValCtx.L_BRACKT().size());
+                    }
                 }
                 Type rightType = getExpType(ctx.exp());
                 if (!leftType.isAssignableFrom(rightType)) {
-      ////              ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-      ////              hasError = true;
+                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                    hasError = true;
                 }
             }
         }else if (ctx.exp() != null && ctx.getChildCount() == 2) {
@@ -548,16 +554,16 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 if (initValType != null) {
                     // Check if initialization type matches const type
                     if (constType instanceof IntType && !(initValType instanceof IntType)) {
-////                        ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-////                        hasError = true;
+                        ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                        hasError = true;
                     } else if (constType instanceof ArrayType && !(initValType instanceof ArrayType)) {
-////                        ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-////                        hasError = true;
+                        ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                        hasError = true;
                     }
                 }
             } else {
                 if (constType instanceof IntType) {
-////                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
                     hasError = true;
                 }
             }
