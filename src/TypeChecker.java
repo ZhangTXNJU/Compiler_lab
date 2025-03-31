@@ -196,8 +196,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             symbol = globalScope.resolve(varName);
         }
         if (symbol == null) {
-            ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
-            hasError = true;
+//            ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
+//            hasError = true;
         } else {
             Type type = symbol.getType();
             List<TerminalNode> lBracktList = ctx.L_BRACKT();
@@ -253,8 +253,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     symbol = globalScope.resolve(varName);
                 }
                 if (symbol == null) {
-                    ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
-                    return null;
+//                    ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
+//                    return null;
                 } else if (!lValCtx.L_BRACKT().isEmpty()) {//只要有 [ 存在，就检查
                     //1.是否对非数组使用下标2.是否对数组使用下表越界，如果未月届就返回对应维数的数组类型
                     Type type = symbol.getType();
@@ -362,8 +362,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                             symbol = globalScope.resolve(varName);
                         }
                         if (symbol == null) {
-                            ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
-                            return null;
+//                            ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
+//                            return null;
                         }
                         leftType = symbol.getType();
                     }
@@ -386,8 +386,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                             symbol = globalScope.resolve(varName);
                         }
                         if (symbol == null) {
-                            ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
-                            return null;
+//                            ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
+//                            return null;
                         }
                         rightType = symbol.getType();
                     }
@@ -442,8 +442,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 symbol = globalScope.resolve(varName);
             }
             if (symbol == null) {
-                ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
-                hasError = true;
+//                ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
+//                hasError = true;
             } else if (symbol.isFunction()) {
                 ErrorHandler.reportError(ErrorType.INVALID_ASSIGN_LHS, line);
                 hasError = true;
