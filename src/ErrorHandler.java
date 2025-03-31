@@ -13,9 +13,9 @@ class ErrorHandler {
 //               type == ErrorType.NOT_FUNC//no use
 //             type == ErrorType.INVALID_ASSIGN_LHS//no use--normal11
 //             type == ErrorType.PARAM_MISMATCH//normal 8 no use
-             type == ErrorType.ASSIGN_TYPE_MISMATCH
+//             type == ErrorType.ASSIGN_TYPE_MISMATCH//normal 5 no use
 //
-//            || type == ErrorType.OP_TYPE_MISMATCH
+             type == ErrorType.OP_TYPE_MISMATCH
 //            || type == ErrorType.RETURN_TYPE_MISMATCH
 
         ){
