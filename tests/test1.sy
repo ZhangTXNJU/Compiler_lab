@@ -2,6 +2,7 @@
 int func(int a,int b){
     int c[1][2];
     c[1][2] = 1;
+
     return a + b ;
 }
 
