@@ -9,9 +9,9 @@ class ErrorHandler {
 //        type == ErrorType.UNDEF_FUNC
 //            || type == ErrorType.REDEF_VAR
 //            || type == ErrorType.REDEF_FUNC
-                       type == ErrorType.NOT_ARRAY||
-               type == ErrorType.NOT_FUNC
-//            || type == ErrorType.INVALID_ASSIGN_LHS
+//                       type == ErrorType.NOT_ARRAY||//no use
+//               type == ErrorType.NOT_FUNC//no use
+             type == ErrorType.INVALID_ASSIGN_LHS
 //            || type == ErrorType.PARAM_MISMATCH
 //            || type == ErrorType.ASSIGN_TYPE_MISMATCH
 //            || type == ErrorType.OP_TYPE_MISMATCH
