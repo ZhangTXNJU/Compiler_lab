@@ -445,8 +445,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
 //                ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
 //                hasError = true;
             } else if (symbol.isFunction()) {
-                ErrorHandler.reportError(ErrorType.INVALID_ASSIGN_LHS, line);
-                hasError = true;
+//                ErrorHandler.reportError(ErrorType.INVALID_ASSIGN_LHS, line);
+//                hasError = true;
             } else {
 
                 Type leftType = symbol.getType();
