@@ -16,7 +16,8 @@ class ErrorHandler {
 //             type == ErrorType.ASSIGN_TYPE_MISMATCH//normal 5 no use
 //
  //             type == ErrorType.OP_TYPE_MISMATCH//normal 6
-             type == ErrorType.RETURN_TYPE_MISMATCH
+//             type == ErrorType.RETURN_TYPE_MISMATCH//normal 7 no use
+            false
 
         ){
             //System.out.println("Error type " + type.getCode() + " at Line " + line + ": " + String.format(type.getMessageTemplate(), (Object[]) details));
