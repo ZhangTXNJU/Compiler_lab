@@ -12,7 +12,7 @@ public class Symbol {
     }
 
     public String getName() { return name; }
-    public Type getType() { return type; }
+    public Type getType() {return type;}
     public int getLine() { return line; }
     public boolean isFunction() { return isFunction; }
 

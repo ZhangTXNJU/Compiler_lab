@@ -81,3 +81,18 @@ example:int a ; a[2] = 1;
 
 
 ### 其他辅助函数按需要实现
+
+
+对于getExpType函数，需要处理的情况有：
+若，该exp含有+，-，* / %这样的运算符，
+对于其每个包含的exp，获取其type并判断是否类型一致（也就是必须全部都是int类型）
+exp定义如下：
+exp
+: L_PAREN exp R_PAREN
+| lVal
+| number
+| IDENT L_PAREN funcRParams? R_PAREN
+| unaryOp exp
+| exp (MUL | DIV | MOD) exp
+| exp (PLUS | MINUS) exp
+;

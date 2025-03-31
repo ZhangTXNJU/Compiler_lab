@@ -140,36 +140,43 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         return null;
     }
 
-    @Override
     public Void visitVarDef(SysYParser.VarDefContext ctx) {
         printDebugInfo(ctx);
         String varName = ctx.IDENT().getText();
         int line = ctx.IDENT().getSymbol().getLine();
-        if (currentScope.resolveCurrentScope(varName) != null ) {
+
+        if (currentScope.resolveCurrentScope(varName) != null) {
             ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
             hasError = true;
         } else {
             Type varType;
-            boolean isIntType = true; // 用于标记是否为 int 类型
             if (ctx.constExp().isEmpty()) {
                 varType = IntType.getInstance();
             } else {
                 varType = new ArrayType(IntType.getInstance(), ctx.constExp().size());
-                isIntType = false;
             }
             currentScope.declare(new Symbol(varName, varType, line, false));
 
-            // 检查是否存在等号和初始值
+            // Check initialization value if present
             if (ctx.ASSIGN() != null && ctx.initVal() != null) {
-                if (isIntType) {
-                    ParseTree initValTree = ctx.initVal().getChild(0);
-                    if (initValTree instanceof SysYParser.ExpContext) {
-                        Type initValType = getExpType((SysYParser.ExpContext) initValTree);
-                        if (initValType != null &&!(initValType instanceof IntType)) {
+                ParseTree initValTree = ctx.initVal().getChild(0);
+                if (initValTree instanceof SysYParser.ExpContext) {
+                    Type initValType = getExpType((SysYParser.ExpContext) initValTree);
+                    if (initValType != null) {
+                        // Check if initialization type matches variable type
+                        if (varType instanceof IntType && !(initValType instanceof IntType)) {
+                            ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                            hasError = true;
+                        } else if (varType instanceof ArrayType && !(initValType instanceof ArrayType)) {
                             ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
                             hasError = true;
                         }
                     }
+                }else {
+                    if(varType instanceof IntType){
+                    ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
+                    hasError = true;
+                }
                 }
             }
         }
@@ -271,11 +278,13 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         hasError = true;
                     }
                     return null;
+                } else if(lValCtx.isEmpty()&&symbol.getType() instanceof ArrayType){
+                    return symbol.getType();
                 }
                 return symbol.getType();
             }
         } else {
-            // 处理函数调用和二元表达式
+            // 处理函数调用和二元表达式和unaryOp exp
             if (ctx.getChild(1).getText().equals("(")) {
                 // 处理函数调用
                 String name = ((TerminalNode) ctx.getChild(0)).getText();
@@ -295,11 +304,11 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 }
                 FunctionType funcType = (FunctionType) symbol.getType();
                 List<ParseTree> args = new ArrayList<>();
-                ParseTree expList = ctx.getChild(2);
+                ParseTree expList = ctx.getChild(2);//expList是funcRParams类型
                 for (int i = 0; i < expList.getChildCount(); i++) {
-                    ParseTree argTree = expList.getChild(i);
+                    ParseTree argTree = expList.getChild(i);//argTree是param类型
                     if (argTree instanceof SysYParser.ParamContext) {
-                        args.add(argTree);
+                        args.add(argTree);//args每一项都是param类型
                     }
                 }
                 if (args.size() != funcType.getParams().size()) {
@@ -308,8 +317,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     return funcType.getReturnType();
                 }
                 for (int i = 0; i < args.size(); i++) {
-                    if (args.get(i) instanceof SysYParser.ExpContext) {
-                        Type argType = getExpType((SysYParser.ExpContext) args.get(i));
+                    if (args.get(i) instanceof SysYParser.ParamContext) {
+                        Type argType = getExpType((SysYParser.ExpContext) args.get(i).getChild(0));
                         if (!funcType.getParams().get(i).isAssignableFrom(argType)) {
                             ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
                             hasError = true;
@@ -324,10 +333,10 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 return funcType.getReturnType();
             } else if(ctx.getChild(0) instanceof SysYParser.UnaryOpContext
             && ctx.getChild(1) instanceof SysYParser.ExpContext
-            &&ctx.getChildCount() == 2){
+            && ctx.getChildCount() == 2){
             //判断形如 x = -a;这样的表达式右边
                 Type expType = getExpType((SysYParser.ExpContext) ctx.getChild(1));
-                if(expType != null && !(expType instanceof IntType)){
+                if(!(expType instanceof IntType)){
                     ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
                     hasError = true;
                 }
@@ -392,12 +401,11 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         TerminalNode operatorNode = (TerminalNode) ctx.getChild(1);
                         int line = operatorNode.getSymbol().getLine();
                         ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, line);
-                        hasError = true;
                     } else {
                         int line = ctx.getStart().getLine();
                         ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, line);
-                        hasError = true;
                     }
+                    hasError = true;
                     return null;
                 }
                 return leftType;
@@ -440,6 +448,9 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             } else {
 
                 Type leftType = symbol.getType();
+                if(leftType instanceof ArrayType){
+                    leftType = new ArrayType(IntType.getInstance(),((ArrayType) leftType).getDimensions() - lValCtx.L_BRACKT().size());
+                }
                 Type rightType = getExpType(ctx.exp());
                 if (!leftType.isAssignableFrom(rightType)) {
                     ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
@@ -454,6 +465,46 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 visit(ctx.getChild(i));
             }
         }
+        return null;
+    }
+
+    private Type getCondType(SysYParser.CondContext ctx) {
+        printDebugInfo(ctx);
+
+        // Base case: single exp
+        if (ctx.exp() != null) {
+            return getExpType(ctx.exp());
+        }
+
+        // Handle relational operations (LT, GT, LE, GE, EQ, NEQ)
+        // and logical operations (AND, OR)
+        List<SysYParser.CondContext> conditions = ctx.cond();
+        Type leftType = getCondType(conditions.get(0));
+        Type rightType = getCondType(conditions.get(1));
+
+        // Check if both operands are valid integer types
+        if (leftType == null || rightType == null) {
+            return null;
+        }
+        if (!(leftType instanceof IntType) || !(rightType instanceof IntType)) {
+            ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
+            hasError = true;
+            return null;
+        }
+
+        return IntType.getInstance();
+    }
+
+    @Override
+    public Void visitCond(SysYParser.CondContext ctx) {
+        printDebugInfo(ctx);
+        Type condType = getCondType(ctx);
+
+        if (condType != null && !(condType instanceof IntType)) {
+            ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
+            hasError = true;
+        }
+
         return null;
     }
 
