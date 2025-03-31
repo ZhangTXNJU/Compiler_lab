@@ -15,7 +15,7 @@ class ErrorHandler {
 //             type == ErrorType.PARAM_MISMATCH//normal 8 no use
 //             type == ErrorType.ASSIGN_TYPE_MISMATCH//normal 5 no use
 //
-             type == ErrorType.OP_TYPE_MISMATCH
+ //             type == ErrorType.OP_TYPE_MISMATCH//normal 6
 //            || type == ErrorType.RETURN_TYPE_MISMATCH
 
         ){
