@@ -209,13 +209,13 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
 
                 if (bracketCount > arrayDimensions) {
                     // 下标访问的维数超过了数组的维数，报告错误
-                    ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
-                    hasError = true;
+//                    ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
+//                    hasError = true;
                 }
             } else if (bracketCount > 0) {
                 // 尝试对非数组类型使用下标访问，报告错误
-                ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
-                hasError = true;
+//                ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
+//                hasError = true;
             }
         }
         return null;
@@ -267,8 +267,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
 
                         if (bracketCount > arrayDimensions) {
                             // 下标访问的维数超过了数组的维数，报告错误
-                            ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
-                            hasError = true;
+//                            ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
+//                            hasError = true;
                         } else if(bracketCount == arrayDimensions){
                             return IntType.getInstance();
                         }else{
@@ -276,8 +276,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         }
                     } else if (bracketCount > 0) {
                         // 尝试对非数组类型使用下标访问，报告错误
-                        ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
-                        hasError = true;
+//                        ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
+//                        hasError = true;
                     }
                     return null;
                 } else if(lValCtx.L_BRACKT().isEmpty()&&symbol.getType() instanceof ArrayType){
