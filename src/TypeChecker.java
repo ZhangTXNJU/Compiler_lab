@@ -369,6 +369,40 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 ParseTree rightChild = ctx.getChild(2);
                 Type leftType = null;
                 Type rightType = null;
+
+                if (rightChild instanceof SysYParser.ExpContext) {
+                    rightType = getExpType((SysYParser.ExpContext) rightChild);
+                } else if (rightChild instanceof TerminalNode) {
+                    TerminalNode terminalNode = (TerminalNode) rightChild;
+                    if (terminalNode.getSymbol().getType() == SysYParser.INTEGER_CONST) {
+                        rightType = IntType.getInstance();
+                    } else {
+                        String varName = terminalNode.getText();
+                        int line = terminalNode.getSymbol().getLine();
+                        Symbol symbol = currentScope.resolve(varName);
+                        if (symbol == null) {
+                            symbol = globalScope.resolve(varName);
+                        }
+                        if (symbol == null) {
+                            ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
+                            //                          hasError = true;
+                            return null;
+                        }
+                        rightType = symbol.getType();
+                    }
+                } else {
+
+                    return null;
+                }
+
+                if (!rightType.isAssignableFrom(IntType.getInstance())){//若当前右端不是int就报错
+                    TerminalNode operatorNode = (TerminalNode) ctx.getChild(1);
+                    int line = operatorNode.getSymbol().getLine();
+                    ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, line);
+                    return null;
+                }
+
+
                 if (leftChild instanceof SysYParser.ExpContext) {
                     leftType = getExpType((SysYParser.ExpContext) leftChild);
                 } else if (leftChild instanceof TerminalNode) {
@@ -390,36 +424,12 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         leftType = symbol.getType();
                     }
                 } else {
-
                     return null;
                 }
 
-                if (rightChild instanceof SysYParser.ExpContext) {
-                    rightType = getExpType((SysYParser.ExpContext) rightChild);
-                } else if (rightChild instanceof TerminalNode) {
-                    TerminalNode terminalNode = (TerminalNode) rightChild;
-                    if (terminalNode.getSymbol().getType() == SysYParser.INTEGER_CONST) {
-                        rightType = IntType.getInstance();
-                    } else {
-                        String varName = terminalNode.getText();
-                        int line = terminalNode.getSymbol().getLine();
-                        Symbol symbol = currentScope.resolve(varName);
-                        if (symbol == null) {
-                            symbol = globalScope.resolve(varName);
-                        }
-                        if (symbol == null) {
-                            ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
-  //                          hasError = true;
-                            return null;
-                        }
-                        rightType = symbol.getType();
-                    }
-                } else {
-
-                    return null;
-                }
-
-                if (leftType != null && rightType != null &&!leftType.isAssignableFrom(rightType)) {
+                if (leftType != null && rightType != null &&
+                        (!leftType.isAssignableFrom(IntType.getInstance())//左边或者右边有一方不是int类型
+                                ||!rightType.isAssignableFrom(IntType.getInstance()))) {
                     if (ctx.getChild(1) instanceof TerminalNode) {
                         TerminalNode operatorNode = (TerminalNode) ctx.getChild(1);
                         int line = operatorNode.getSymbol().getLine();

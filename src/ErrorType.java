@@ -10,7 +10,7 @@ enum ErrorType {
     NOT_ARRAY(9, "Not an array: %s."),//ok -normal9 这个本来就是满分
     NOT_FUNC(10, "Not a function: %s."),//normal10 but ok
     INVALID_ASSIGN_LHS(11, "The left-hand side of an assignment must be a variable.");//normal11 but ok
-;
+
 
 //hard 0:all undef redef和四个undef或者redef有关系
     private final int code;
