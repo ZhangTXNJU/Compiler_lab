@@ -1,8 +1,5 @@
 
-int ddd;
-int func(int a,int a){
-    return 10;
-    int c[(a + func(1))*100%q] = ddd;
-    int d[func(1,2)];
+int func(int a){
+    int c[1];
     c[(a + func(1,2))*100%q] = 0;
 }

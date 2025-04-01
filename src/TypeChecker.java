@@ -475,6 +475,13 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 Type leftType = symbol.getType();
                 if(leftType instanceof ArrayType){
 
+                    List<SysYParser.ExpContext> indexExps = lValCtx.exp();
+                    for (SysYParser.ExpContext exp : indexExps) {
+                        getExpType(exp);
+                    }//检查方括号内部的exp是否合法。
+
+
+                    //检查当前lVal是否是数组类型，如果是，检查维数是否匹配，并且检查数组每个方括号内部的exp
                     System.out.println("dimentions:"+ ((ArrayType) leftType).getDimensions());
                     System.out.println("l_brackts::"+lValCtx.L_BRACKT().size());
                     if(((ArrayType) leftType).getDimensions() - lValCtx.L_BRACKT().size() == 0){
