@@ -9,3 +9,12 @@ void main() {
     else result = result + 10;
     return;
 }
+
+int global = 0;
+int func(int x) {
+    return x + global;
+}
+
+int h() {
+    return func(1);
+}
