@@ -13,7 +13,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
     private final Deque<Scope> scopeStack = new ArrayDeque<>();
     private final List<ErrorType> errors = new ArrayList<>();
     private Type currentFuncReturnType = null;
-    private boolean hasError = false;
+    public static boolean hasError = false;
+
 
     @Override
     public Void visitCompUnit(SysYParser.CompUnitContext ctx) {
@@ -41,7 +42,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
 
         if (globalScope.resolve(name) != null) {
             ErrorHandler.reportError(ErrorType.REDEF_FUNC, line, name);
-            hasError = true;
+            //hasError = true;
             return null;
         }
 
@@ -96,7 +97,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 int line = paramCtx.IDENT().getSymbol().getLine();
                 if (currentScope.resolveCurrentScope(varName) != null ) {
                     ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
-                    hasError = true;
+                   // hasError = true;
                 } else {
                     currentScope.declare(new Symbol(varName, paramType, line, false));
                 }
@@ -147,7 +148,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         //现检查是否重复定义
         if (currentScope.resolveCurrentScope(varName) != null) {
             ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
-            hasError = true;
+            //hasError = true;
         } else {
             Type varType;
             if (ctx.constExp().isEmpty()) {
@@ -167,16 +168,16 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         // Check if initialization type matches variable type
                         if (varType instanceof IntType && !(initValType instanceof IntType)) {
                             ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                            hasError = true;
+                           // hasError = true;
                         } else if (varType instanceof ArrayType && !(initValType instanceof ArrayType)) {
                             ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                            hasError = true;
+                            //hasError = true;
                         }
                     }
                 }else {
                     if(varType instanceof IntType){
                     ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                    hasError = true;
+                   // hasError = true;
                 }
                 }
             }
@@ -197,7 +198,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         }
         if (symbol == null) {
             ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
-            hasError = true;
+          //  hasError = true;
         } else {
             Type type = symbol.getType();
             List<TerminalNode> lBracktList = ctx.L_BRACKT();
@@ -210,12 +211,12 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 if (bracketCount > arrayDimensions) {
                     // 下标访问的维数超过了数组的维数，报告错误
                     ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
-                    hasError = true;
+                   // hasError = true;
                 }
             } else if (bracketCount > 0) {
                 // 尝试对非数组类型使用下标访问，报告错误
                 ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
-                hasError = true;
+             //   hasError = true;
             }
         }
         return null;
@@ -254,7 +255,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 }
                 if (symbol == null) {
                     ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
-                    hasError = true;
+                 //   hasError = true;
                     return null;
                 } else if (!lValCtx.L_BRACKT().isEmpty()) {//只要有 [ 存在，就检查
                     //1.是否对非数组使用下标2.是否对数组使用下表越界，如果未月届就返回对应维数的数组类型
@@ -269,7 +270,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         if (bracketCount > arrayDimensions) {
                             // 下标访问的维数超过了数组的维数，报告错误
                             ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
-                            hasError = true;
+                    //        hasError = true;
                         } else if(bracketCount == arrayDimensions){
                             return IntType.getInstance();
                         }else{
@@ -278,7 +279,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     } else if (bracketCount > 0) {
                         // 尝试对非数组类型使用下标访问，报告错误
                         ErrorHandler.reportError(ErrorType.NOT_ARRAY, line, varName);
-                        hasError = true;
+                    //    hasError = true;
                     }
                     return null;
                 } else if(lValCtx.L_BRACKT().isEmpty()&&symbol.getType() instanceof ArrayType){
@@ -298,11 +299,11 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 }
                 if (symbol == null) {
                     ErrorHandler.reportError(ErrorType.UNDEF_FUNC, line, name);
-                    hasError = true;
+                 //   hasError = true;
                     return null;
                 } else if (!symbol.isFunction()) {//对非函数类型的IDENT后面加括号
                     ErrorHandler.reportError(ErrorType.NOT_FUNC, line, name);
-                    hasError = true;
+                 //   hasError = true;
                     return symbol.getType();
                 }
                 FunctionType funcType = (FunctionType) symbol.getType();
@@ -316,7 +317,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 }
                 if (args.size() != funcType.getParams().size()) {
                     ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
-                    hasError = true;
+                 //   hasError = true;
                     return funcType.getReturnType();
                 }
                 for (int i = 0; i < args.size(); i++) {
@@ -324,7 +325,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         Type argType = getExpType((SysYParser.ExpContext) args.get(i).getChild(0));
                         if (!funcType.getParams().get(i).isAssignableFrom(argType)) {
                             ErrorHandler.reportError(ErrorType.PARAM_MISMATCH, line);
-                            hasError = true;
+                  //          hasError = true;
                             return funcType.getReturnType();
                         }
                     } else {
@@ -339,7 +340,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 Type expType = getExpType((SysYParser.ExpContext) ctx.getChild(1));
                 if(!(expType instanceof IntType)){
                     ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
-                    hasError = true;
+                //    hasError = true;
                 }
                 return expType;
 
@@ -364,7 +365,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         }
                         if (symbol == null) {
                             ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
-                            hasError = true;
+ //                           hasError = true;
                             return null;
                         }
                         leftType = symbol.getType();
@@ -389,7 +390,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         }
                         if (symbol == null) {
                             ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
-                            hasError = true;
+  //                          hasError = true;
                             return null;
                         }
                         rightType = symbol.getType();
@@ -404,13 +405,13 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                         TerminalNode operatorNode = (TerminalNode) ctx.getChild(1);
                         int line = operatorNode.getSymbol().getLine();
                         ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, line);
-                        hasError = true;
+
                     } else {
                         int line = ctx.getStart().getLine();
                         ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, line);
-                        hasError = true;
+
                     }
-                    hasError = true;
+ //                   hasError = true;
                     return null;
                 }
                 return leftType;
@@ -429,11 +430,11 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 Type returnType = getExpType((SysYParser.ExpContext) ctx.getChild(1));
                 if (returnType != null && currentFuncReturnType != null &&!currentFuncReturnType.isAssignableFrom(returnType)) {
                     ErrorHandler.reportError(ErrorType.RETURN_TYPE_MISMATCH, line);
-                    hasError = true;
+     //               hasError = true;
                 }
             }else if (currentFuncReturnType != null &&!(currentFuncReturnType instanceof VoidType)) {
                 ErrorHandler.reportError(ErrorType.RETURN_TYPE_MISMATCH, line);
-                hasError = true;
+    //            hasError = true;
             }
         } else if (ctx.lVal() != null && ctx.ASSIGN() != null && ctx.exp() != null) {
             SysYParser.LValContext lValCtx = ctx.lVal();
@@ -446,10 +447,10 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             }
             if (symbol == null) {
                 ErrorHandler.reportError(ErrorType.UNDEF_VAR, line, varName);
-                hasError = true;
+     //           hasError = true;
             } else if (symbol.isFunction()) {
                 ErrorHandler.reportError(ErrorType.INVALID_ASSIGN_LHS, line);
-                hasError = true;
+    //            hasError = true;
             } else {
 
                 Type leftType = symbol.getType();
@@ -466,7 +467,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 Type rightType = getExpType(ctx.exp());
                 if (!leftType.isAssignableFrom(rightType)) {
                     ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                    hasError = true;
+     //               hasError = true;
                 }
             }
         }else if (ctx.exp() != null && ctx.getChildCount() == 2) {
@@ -500,7 +501,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         }
         if (!(leftType instanceof IntType) || !(rightType instanceof IntType)) {
             ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
-            hasError = true;
+  //          hasError = true;
             return null;
         }
 
@@ -514,7 +515,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
 
         if (condType != null && !(condType instanceof IntType)) {
             ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
-            hasError = true;
+//            hasError = true;
         }
 
         return null;
@@ -542,7 +543,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
 
         if (currentScope.resolveCurrentScope(constName) != null) {
             ErrorHandler.reportError(ErrorType.REDEF_VAR, line, constName);
-            hasError = true;
+//            hasError = true;
         } else {
             Type constType;
             if (ctx.constExp().isEmpty()) {
@@ -560,16 +561,16 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     // Check if initialization type matches const type
                     if (constType instanceof IntType && !(initValType instanceof IntType)) {
                         ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                        hasError = true;
+ //                       hasError = true;
                     } else if (constType instanceof ArrayType && !(initValType instanceof ArrayType)) {
                         ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                        hasError = true;
+ //                       hasError = true;
                     }
                 }
             } else {
                 if (constType instanceof IntType) {
                     ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                    hasError = true;
+ //                   hasError = true;
                 }
             }
         }
@@ -597,7 +598,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             Type expType = getExpType(ctx.exp());
             if (expType != null && !(expType instanceof IntType)) {
                 ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
-                hasError = true;
+ //               hasError = true;
             }
         }
         return null;
