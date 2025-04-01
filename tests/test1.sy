@@ -1,9 +1,12 @@
 int a(){
 return 10;}
-int func(int a){
+int func(int a,int a){
     int c[1];
     c[(a + func(1,2))*100%q] = 0;
     return a;
+    if(a == c[1]){
+        int b = 1;
+    }
 }
 
 int a;

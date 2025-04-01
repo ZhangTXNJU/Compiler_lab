@@ -13,6 +13,9 @@ class IntType extends Type {
     public static IntType getInstance() { return instance; }
     @Override
     public boolean isAssignableFrom(Type other) {
+        if(other instanceof ArrayType && ((ArrayType) other).getDimensions() == 0) {
+            return true;
+        }
         return other instanceof IntType;
     }
 }
@@ -33,6 +36,8 @@ class ArrayType extends Type {
             ArrayType otherArray = (ArrayType) other;
             return dimensions == otherArray.dimensions
                     && elementType.isAssignableFrom(otherArray.elementType);
+        } else if(other instanceof IntType && dimensions == 0) {
+            return true;
         }
         return false;
     }

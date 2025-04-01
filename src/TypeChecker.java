@@ -528,7 +528,8 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         if (leftType == null || rightType == null) {
             return null;
         }
-        if (!(leftType instanceof IntType) || !(rightType instanceof IntType)) {
+
+        if (!leftType.isAssignableFrom(rightType)) {
             ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
   //          hasError = true;
             return null;
