@@ -7,8 +7,8 @@ class ErrorHandler {
         if(
 //            type == ErrorType.UNDEF_VAR//hard 0! normal 8 (2 points)
        // type == ErrorType.UNDEF_FUNC//only normal 2
-             type == ErrorType.REDEF_VAR
-//            || type == ErrorType.REDEF_FUNC
+        //     type == ErrorType.REDEF_VAR//only normal 3
+             type == ErrorType.REDEF_FUNC
 //                       type == ErrorType.NOT_ARRAY||//no use
 //               type == ErrorType.NOT_FUNC//no use
 //             type == ErrorType.INVALID_ASSIGN_LHS//no use--normal11
