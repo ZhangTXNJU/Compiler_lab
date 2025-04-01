@@ -344,6 +344,10 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 }
                 return expType;
 
+            }else if(ctx.getChildCount() == 3 &&
+                    ctx.getChild(0).getText().equals("(") &&
+                    ctx.getChild(2).getText().equals(")")){
+                return getExpType((SysYParser.ExpContext) ctx.getChild(1));
             }else {
                 // 处理二元表达式
                 ParseTree leftChild = ctx.getChild(0);
@@ -460,7 +464,10 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     System.out.println("l_brackts::"+lValCtx.L_BRACKT().size());
                     if(((ArrayType) leftType).getDimensions() - lValCtx.L_BRACKT().size() == 0){
                         leftType = IntType.getInstance();
-                    }else{
+                    }else if(((ArrayType) leftType).getDimensions() < lValCtx.L_BRACKT().size()){
+                        ErrorHandler.reportError(ErrorType.NOT_ARRAY,line,varName);
+                        return null;
+                    } else {
                         leftType = new ArrayType(IntType.getInstance(),((ArrayType) leftType).getDimensions() - lValCtx.L_BRACKT().size());
                     }
                 }

@@ -1,11 +1,8 @@
-int a[2];
+int c[1];
 
-int func (){
-    int a[2];
-    a[0] = 1;
-    a[1] = 2;
-    return a[0];
-    while(a[1]==0){
-    int b = a[2];
-    }
+int main() {
+
+    c[1] = 1;
+    int a =c[1] + (1 +  c[0]);
 }
+
