@@ -395,7 +395,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     return null;
                 }
 
-                if (!rightType.isAssignableFrom(IntType.getInstance())){//若当前右端不是int就报错
+                if (rightType != null && !rightType.isAssignableFrom(IntType.getInstance())) {//若当前右端不是int就报错
                     TerminalNode operatorNode = (TerminalNode) ctx.getChild(1);
                     int line = operatorNode.getSymbol().getLine();
                     ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, line);
