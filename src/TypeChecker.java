@@ -91,7 +91,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                 } else {
                     paramType = null; // 目前只支持 int 类型，其他类型暂不处理
                 }
-                paramTypes.add(paramType);
+
 
                 String varName = paramCtx.IDENT().getText();
                 int line = paramCtx.IDENT().getSymbol().getLine();
@@ -100,6 +100,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                    // hasError = true;
                 } else {
                     currentScope.declare(new Symbol(varName, paramType, line, false));
+                    paramTypes.add(paramType);
                 }
 
             }
@@ -154,7 +155,11 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             if (ctx.constExp().isEmpty()) {
                 varType = IntType.getInstance();
             } else {
+                for (SysYParser.ConstExpContext constExp : ctx.constExp()) {
+                    getExpType(constExp.exp());
+                }
                 varType = new ArrayType(IntType.getInstance(), ctx.constExp().size());
+
                 System.out.println("ctx.constExp.size:"+ctx.constExp().size());
             }
             currentScope.declare(new Symbol(varName, varType, line, false));
@@ -203,7 +208,10 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
             Type type = symbol.getType();
             List<TerminalNode> lBracktList = ctx.L_BRACKT();
             int bracketCount = lBracktList.size(); // 获取左方括号的数量，即下标访问的维数
-
+            List<SysYParser.ExpContext> indexExps = ctx.exp();
+            for (SysYParser.ExpContext exp : indexExps) {
+                getExpType(exp);
+            }//检查方括号内部的exp是否合法。
             if (type instanceof ArrayType) {
                 ArrayType arrayType = (ArrayType) type;
                 int arrayDimensions = arrayType.getDimensions(); // 获取数组的维数
@@ -262,6 +270,13 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
                     Type type = symbol.getType();
                     List<TerminalNode> lBracktList = lValCtx.L_BRACKT();
                     int bracketCount = lBracktList.size(); // 获取左方括号的数量，即下标访问的维数
+
+
+                    List<SysYParser.ExpContext> indexExps = lValCtx.exp();
+                    for (SysYParser.ExpContext exp : indexExps) {
+                        getExpType(exp);
+                    }//检查方括号内部的exp是否合法。
+
 
                     if (type instanceof ArrayType) {//handle array type,返回是什么类型
                         ArrayType arrayType = (ArrayType) type;

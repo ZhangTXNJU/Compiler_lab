@@ -1,8 +1,8 @@
-int c[1];
 
-int main() {
-
-    c[1] = 1;
-    int a =c[1] + (1 +  c[0]);
+int ddd;
+int func(int a,int a){
+    return 10;
+    int c[(a + func(1))*100%q] = ddd;
+    int d[func(1,2)];
+    c[(a + func(1,2))*100%q] = 0;
 }
-
