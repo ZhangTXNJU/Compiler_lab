@@ -543,7 +543,7 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         printDebugInfo(ctx);
         Type condType = getCondType(ctx);
 
-        if (condType != null && !(condType instanceof IntType)) {
+        if (condType != null && !(condType.isAssignableFrom(IntType.getInstance()))) {
             ErrorHandler.reportError(ErrorType.OP_TYPE_MISMATCH, ctx.getStart().getLine());
 //            hasError = true;
         }
