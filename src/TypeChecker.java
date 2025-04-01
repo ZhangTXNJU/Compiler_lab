@@ -19,8 +19,15 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
     @Override
     public Void visitCompUnit(SysYParser.CompUnitContext ctx) {
         printDebugInfo(ctx);
-        ctx.decl().forEach(this::visit);
-        ctx.funcDef().forEach(this::visit);
+//        ctx.decl().forEach(this::visit);
+//        ctx.funcDef().forEach(this::visit);
+        scopeStack.push(globalScope);
+        for (ParseTree child : ctx.children) {
+            if (child instanceof SysYParser.DeclContext ||
+                    child instanceof SysYParser.FuncDefContext) {
+                visit(child);
+            }
+        }
         return null;
     }
 
@@ -141,55 +148,48 @@ public class TypeChecker extends SysYParserBaseVisitor<Void> {
         }
         return null;
     }
-
+    @Override
     public Void visitVarDef(SysYParser.VarDefContext ctx) {
         printDebugInfo(ctx);
         String varName = ctx.IDENT().getText();
         int line = ctx.IDENT().getSymbol().getLine();
-        //现检查是否重复定义
+
         if (currentScope.resolveCurrentScope(varName) != null) {
             ErrorHandler.reportError(ErrorType.REDEF_VAR, line, varName);
-            //hasError = true;
         } else {
             Type varType;
             if (ctx.constExp().isEmpty()) {
                 varType = IntType.getInstance();
             } else {
+                // 检查每个维度表达式
                 for (SysYParser.ConstExpContext constExp : ctx.constExp()) {
-                    getExpType(constExp.exp());
+                    if (constExp != null && constExp.exp() != null) {
+                        getExpType(constExp.exp());
+                    }
                 }
                 varType = new ArrayType(IntType.getInstance(), ctx.constExp().size());
-
-                System.out.println("ctx.constExp.size:"+ctx.constExp().size());
             }
             currentScope.declare(new Symbol(varName, varType, line, false));
 
-            // Check initialization value if present
+            // 检查初始化值
             if (ctx.ASSIGN() != null && ctx.initVal() != null) {
                 ParseTree initValTree = ctx.initVal().getChild(0);
                 if (initValTree instanceof SysYParser.ExpContext) {
                     Type initValType = getExpType((SysYParser.ExpContext) initValTree);
                     if (initValType != null) {
-                        // Check if initialization type matches variable type
                         if (varType instanceof IntType && !(initValType instanceof IntType)) {
                             ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                           // hasError = true;
                         } else if (varType instanceof ArrayType && !(initValType instanceof ArrayType)) {
                             ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                            //hasError = true;
                         }
                     }
-                }else {
-                    if(varType instanceof IntType){
+                } else if (varType instanceof IntType) {
                     ErrorHandler.reportError(ErrorType.ASSIGN_TYPE_MISMATCH, line);
-                   // hasError = true;
-                }
                 }
             }
         }
         return null;
     }
-
 
 
     @Override

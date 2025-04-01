@@ -5,3 +5,5 @@ int func(int a){
     c[(a + func(1,2))*100%q] = 0;
     return a;
 }
+
+int a;
