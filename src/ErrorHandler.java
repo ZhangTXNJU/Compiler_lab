@@ -6,7 +6,7 @@ class ErrorHandler {
 
         if(
 //            type == ErrorType.UNDEF_VAR//hard 0! normal 8 (2 points)
-//        type == ErrorType.UNDEF_FUNC
+        type == ErrorType.UNDEF_FUNC
 //            || type == ErrorType.REDEF_VAR
 //            || type == ErrorType.REDEF_FUNC
 //                       type == ErrorType.NOT_ARRAY||//no use
@@ -14,10 +14,10 @@ class ErrorHandler {
 //             type == ErrorType.INVALID_ASSIGN_LHS//no use--normal11
 //             type == ErrorType.PARAM_MISMATCH//normal 8 no use
 //             type == ErrorType.ASSIGN_TYPE_MISMATCH//normal 5 no use
-//
- //             type == ErrorType.OP_TYPE_MISMATCH//normal 6
+
+        //             type == ErrorType.OP_TYPE_MISMATCH//normal 6
 //             type == ErrorType.RETURN_TYPE_MISMATCH//normal 7 no use
-            false
+            
 
         ){
             //System.out.println("Error type " + type.getCode() + " at Line " + line + ": " + String.format(type.getMessageTemplate(), (Object[]) details));
