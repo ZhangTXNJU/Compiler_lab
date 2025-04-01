@@ -11,7 +11,7 @@ int main(int i,int j) {
         int x[1][2][3];
         x[1] = array;
         array = x[1];
-        
+        i = main(1,2);
     }
     return array[0][1] + main(1,2);
 }
