@@ -5,18 +5,18 @@ class ErrorHandler {
 
 
         if(
-//                type == ErrorType.UNDEF_VAR//hard 0! normal 8 (2 points)//问题所在，014都是因为这个，当仅仅放出这个时这3个hard 全部0分
-            type == ErrorType.UNDEF_FUNC//only normal 2 提交43---当只有这个的时候，hard 1245满分，所以不是这个的问题
-          ||   type == ErrorType.REDEF_VAR//only normal 3
-            || type == ErrorType.REDEF_FUNC//only normal4 and hard 3 当没有这个函数时hard3分数上升
-              ||         type == ErrorType.NOT_ARRAY||//no use
-               type == ErrorType.NOT_FUNC//no use
-             ||type == ErrorType.INVALID_ASSIGN_LHS//no use--normal11
-            || type == ErrorType.PARAM_MISMATCH//normal 8 no use
-                    || type == ErrorType.ASSIGN_TYPE_MISMATCH//normal 5 no use
-
-                    || type == ErrorType.OP_TYPE_MISMATCH//normal 6
-                    ||type == ErrorType.RETURN_TYPE_MISMATCH//normal 7 no use
+                type == ErrorType.UNDEF_VAR//hard 0! normal 8 (2 points)//问题所在，014都是因为这个，当仅仅放出这个时这3个hard 全部0分
+//            type == ErrorType.UNDEF_FUNC//only normal 2 提交43---当只有这个的时候，hard 1245满分，所以不是这个的问题
+//          ||   type == ErrorType.REDEF_VAR//only normal 3
+//            || type == ErrorType.REDEF_FUNC//only normal4 and hard 3 当没有这个函数时hard3分数上升
+//              ||         type == ErrorType.NOT_ARRAY||//no use
+//               type == ErrorType.NOT_FUNC//no use
+//             ||type == ErrorType.INVALID_ASSIGN_LHS//no use--normal11
+//            || type == ErrorType.PARAM_MISMATCH//normal 8 no use
+//                    || type == ErrorType.ASSIGN_TYPE_MISMATCH//normal 5 no use
+//
+//                    || type == ErrorType.OP_TYPE_MISMATCH//normal 6
+//                    ||type == ErrorType.RETURN_TYPE_MISMATCH//normal 7 no use
 
         ){
             //System.out.println("Error type " + type.getCode() + " at Line " + line + ": " + String.format(type.getMessageTemplate(), (Object[]) details));

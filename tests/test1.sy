@@ -1,28 +1,11 @@
-int c[2] = {1, 2};
-int a = 0;
-int i,j=0,array[1][2] = {1,2};
-int main(int i,int j) {
-    int a = 1;
-    if (a == i) {
-        int b = i;
-        array[0][1] = i+array[0][1]-j;
-    }else{
-        j = array[0][1];
-        int x[1][2][3];
-        x[1] = array;
-        array = x[1];
-        i = main(1,2);
-    }
-    return array[0][1] + main(1,2);
-}
+int a[2];
 
-int func() {
-    c[2] = 0;
-    return c[2];
-    if(c[2] == 1){
-        return a;
-    }
-    else{
-        c[2] = a;
+int func (){
+    int a[2];
+    a[0] = 1;
+    a[1] = 2;
+    return a[0];
+    while(a[1]==0){
+    int b = a[2];
     }
 }
