@@ -59,6 +59,12 @@ public class Main {
             System.err.println("No semantic errors in the program!");
         }
 
+        // 在main方法中添加
+        // 修改main方法中的IRGenerator使用部分
+        try (IRGenerator generator = new IRGenerator(args[1])) {
+            generator.visit(tree);
+        }
+
         // 如果没有语法和语义错误，进行代码格式化
 //        CodeFormatter formatter = new CodeFormatter();
 //        formatter.visit(tree);
