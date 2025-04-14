@@ -177,11 +177,11 @@ public Value visitFuncDef(SysYParser.FuncDefContext ctx) {
     // 访问函数体
     visit(ctx.block());
 
-    if (returnSysYType instanceof VoidType) {
-        builder.buildReturn(Option.empty());
-    } else {
-        builder.buildReturn(Option.of(i32.getConstant(0, false)));
-    }
+//    if (returnSysYType instanceof VoidType) {
+//        builder.buildReturn(Option.empty());
+//    } else {
+//        builder.buildReturn(Option.of(i32.getConstant(0, false)));
+//    }
 
     // 清理局部变量
     localVars.clear();
