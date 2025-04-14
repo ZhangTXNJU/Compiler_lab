@@ -48,16 +48,16 @@ public class Main {
             System.err.println("Compilation failed due to syntax errors.");
             return;
         }
-
-        // 创建类型检查器实例
-        TypeChecker typeChecker = new TypeChecker();
-        // 对语法树进行类型检查
-        typeChecker.visit(tree);
-
-        // 检查是否存在语义错误
-        if (!typeChecker.hasErrors()) {
-            System.err.println("No semantic errors in the program!");
-        }
+//
+//        // 创建类型检查器实例
+//        TypeChecker typeChecker = new TypeChecker();
+//        // 对语法树进行类型检查
+//        typeChecker.visit(tree);
+//
+//        // 检查是否存在语义错误
+//        if (!typeChecker.hasErrors()) {
+//            System.err.println("No semantic errors in the program!");
+//        }
 
         // 在main方法中添加
         // 修改main方法中的IRGenerator使用部分

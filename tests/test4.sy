@@ -1,20 +1,8 @@
-
-const int a = 1;int b = 2;int A[10] = {8, 7, 4};
-void print(int x) {}
-
-int func() {int c;
-{print(a);
-    if (cond) { c = a + b;
-{
-    // this is a comment
+int f(int i) {
+    return i;
 }
-/*
- This is also a comment
-*/
-    }
-else if (cond2) {
-    return;
+
+int main() {
+    int a = 1;
+    return f(a);
 }
-    else
-        c = 1;
-}return -3;}

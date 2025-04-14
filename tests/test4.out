@@ -1,24 +1,21 @@
-const int a = 1;
-int b = 2;
-int A[10] = {8, 7, 4};
+; ModuleID = 'module'
+source_filename = "module"
 
-void print(int x) {
+define i32 @f(i32 %0) {
+entry:
+  %i = alloca i32, align 4
+  store i32 %0, i32* %i, align 4
+  %i1 = load i32, i32* %i, align 4
+  ret i32 %i1
+  ret i32 0
 }
 
-int func() {
-    int c;
-    {
-        print(a);
-        if (cond) {
-            c = a + b;
-            {
-            }
-        }
-        else if (cond2) {
-            return;
-        }
-        else
-            c = 1;
-    }
-    return -3;
+define i32 @main() {
+entry:
+  %a = alloca i32, align 4
+  store i32 1, i32* %a, align 4
+  %a1 = load i32, i32* %a, align 4
+  %call_ = call i32 @f(i32 %a1)
+  ret i32 %call_
+  ret i32 0
 }
