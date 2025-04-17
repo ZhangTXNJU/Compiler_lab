@@ -1,5 +1,9 @@
-int g_var = 2;
+int p = 2;
 int main() {
     int a = 1;
-    return a + g_var;
+    a = 1 + p;
+    if(a == 0){
+     a  =  1;
+    }
+    return a + p;
 }

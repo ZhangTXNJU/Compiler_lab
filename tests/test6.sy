@@ -1,18 +1,17 @@
-void main() {
-    int i = 0;
-    while (i < 10) {
-        if (i % 2 == 0) {
-            x = x + i;
-        } else {
-            y[i] = x * i;
-        }
-        i = i + 1;
-    }
-    return 1;
-}
-int a;
-int b;
+int count = 0;
+int n = 3;
 
-int sum(int a,int b){
- return a+b;
+void hanoi(int n, int source, int target, int auxiliary) {
+    if (n == 1) {
+        count = count + 1;
+        return;
+    }
+    hanoi(n - 1, source, auxiliary, target);
+    count = count + 1;
+    hanoi(n - 1, auxiliary, target, source);
+}
+
+int main() {
+    hanoi(n, 1, 3, 2);
+    return count;
 }

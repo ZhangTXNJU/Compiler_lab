@@ -1,15 +1,46 @@
-const int arr[2] = {}, matrix[2][2] = {{1, 2}, {3, 4}};
-int a, b = 10;
+; ModuleID = 'module'
+source_filename = "module"
 
-int sum(int x, int y[]) {
-    return x + y;
-}
+@a = global i32 0
+@count = global i32 0
 
-void main() {
-    int result = sum(a, b);
-    if (result > 10)
-        result = result - 10;
-    else
-        result = result + 10;
-    return;
+define i32 @main() {
+entry:
+  br label %whileCond
+
+whileCond:                                        ; preds = %if_next_, %entry
+  %a_val = load i32, i32* @a, align 4
+  %cond_ = icmp sle i32 %a_val, 0
+  %cond_1 = icmp sle i1 %cond_, true
+  %cond_2 = zext i1 %cond_1 to i32
+  %cond_3 = icmp ne i32 %cond_2, 0
+  br i1 %cond_3, label %whileBody, label %whileNext
+
+whileBody:                                        ; preds = %whileCond
+  %a_val4 = load i32, i32* @a, align 4
+  %tmp_ = sub i32 %a_val4, 1
+  store i32 %tmp_, i32* @a, align 4
+  %count_val = load i32, i32* @count, align 4
+  %tmp_5 = add i32 %count_val, 1
+  store i32 %tmp_5, i32* @count, align 4
+  %a_val6 = load i32, i32* @a, align 4
+  %cond_7 = icmp sle i32 %a_val6, 0
+  %cmp_ = icmp slt i1 %cond_7, true
+  %cond_8 = zext i1 %cmp_ to i32
+  %cond_9 = icmp ne i32 %cond_8, 0
+  br i1 %cond_9, label %if_true_, label %if_false_
+
+whileNext:                                        ; preds = %if_true_, %whileCond
+  %count_val10 = load i32, i32* @count, align 4
+  ret i32 %count_val10
+
+if_true_:                                         ; preds = %whileBody
+  br label %whileNext
+  br label %if_next_
+
+if_false_:                                        ; preds = %whileBody
+  br label %if_next_
+
+if_next_:                                         ; preds = %if_false_, %if_true_
+  br label %whileCond
 }

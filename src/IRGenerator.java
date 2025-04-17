@@ -1,3 +1,5 @@
+import org.antlr.v4.runtime.ParserRuleContext;
+import org.antlr.v4.runtime.tree.ParseTree;
 import org.llvm4j.llvm4j.*;
 import org.llvm4j.llvm4j.Module;
 import org.llvm4j.optional.Option;
@@ -6,6 +8,7 @@ import org.llvm4j.optional.Result;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Stack;
 
 public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoCloseable {
     private final Context context;
@@ -15,29 +18,49 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
     private final File outputFile;
 
     private final Map<String, Value> globalVars = new HashMap<>();
-    private final Map<String, Value> localVars = new HashMap<>();
+    //private final Map<String, Value> localVars = new HashMap<>();
+    private ValueScope currentScope;
+    private static class LoopBlocks {
+        BasicBlock condBlock;
+        BasicBlock afterBlock;
+
+        LoopBlocks(BasicBlock condBlock, BasicBlock afterBlock) {
+            this.condBlock = condBlock;
+            this.afterBlock = afterBlock;
+        }
+    }
+
+    private final Stack<LoopBlocks> loopStack = new Stack<>();
+
+    private void printDebugInfo(ParseTree ctx) {
+        String nodeType = ctx.getClass().getSimpleName();
+        String nodeText = ctx.getText();
+        int line = ctx instanceof ParserRuleContext ? ((ParserRuleContext) ctx).getStart().getLine() : -1;
+        System.out.println("当前节点类型: " + nodeType);
+        System.out.println("节点文本: " + nodeText);
+        System.out.println("行号: " + line);
+    }
 
     @Override
     public Value visitDecl(SysYParser.DeclContext ctx) {
         return visit(ctx.varDecl());
     }
-
     @Override
     public Value visitVarDecl(SysYParser.VarDeclContext ctx) {
+        printDebugInfo(ctx);
         ctx.varDef().forEach(this::visit);
         return null;
     }
 
     @Override
     public Value visitVarDef(SysYParser.VarDefContext ctx) {
+        printDebugInfo(ctx);
         String varName = ctx.IDENT().getText();
         Value value;
 
-        // 检查是否在函数内部
         boolean isGlobal = builder.getInsertionBlock().isNone();
 
         if (isGlobal) {
-            // 全局变量声明
             Option<AddressSpace> addressSpace = Option.empty();
             Result<GlobalVariable, AssertionError> result =
                     mod.addGlobalVariable(varName, i32, addressSpace);
@@ -59,31 +82,50 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                 throw new RuntimeException("Failed to create global variable: " + varName, e);
             }
         } else {
-            // 局部变量声明
             value = builder.buildAlloca(i32, Option.of(varName));
             if (ctx.ASSIGN() != null) {
                 Value initVal = visit(ctx.initVal());
                 builder.buildStore(value, initVal);
             }
-            localVars.put(varName, value);
+            currentScope.declare(varName, value);  // 使用作用域声明局部变量
         }
         return value;
     }
 
     @Override
     public Value visitLVal(SysYParser.LValContext ctx) {
+        printDebugInfo(ctx);
         String varName = ctx.IDENT().getText();
-        Value ptr = localVars.getOrDefault(varName, globalVars.get(varName));
 
+        // 先在作用域链中查找变量
+        Value ptr = currentScope.resolve(varName);
+        if (ptr == null) {
+            // 如果在作用域中找不到，则查找全局变量
+            ptr = globalVars.get(varName);
+        }
         if (ptr == null) {
             throw new RuntimeException("Undefined variable: " + varName);
         }
 
-        if (!builder.getInsertionBlock().isNone()) {
-            return builder.buildLoad(ptr, Option.of(varName));
+        ParserRuleContext parent = ctx.getParent();
+        boolean isStore = parent instanceof SysYParser.StmtContext &&
+                ((SysYParser.StmtContext) parent).lVal() == ctx &&
+                ((SysYParser.StmtContext) parent).ASSIGN() != null;
+
+        if (isStore) {
+            return ptr;
+        } else {
+            Option<BasicBlock> currentBlock = builder.getInsertionBlock();
+            if (currentBlock.isNone()) {
+                throw new RuntimeException("No valid insertion point for load instruction");
+            }
+            System.out.println("buildLoad来辣！!!!!!!!!!!!!!!!!!!!!!!");
+            printDebugInfo(ctx);
+            return builder.buildLoad(ptr, Option.of(varName + "_val"));
         }
-        return ptr;
     }
+
+
 
     @Override
     public Value visitInitVal(SysYParser.InitValContext ctx) {
@@ -110,6 +152,8 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
 
     @Override
     public Value visitProgram(SysYParser.ProgramContext ctx) {
+
+        printDebugInfo(ctx);
         visit(ctx.compUnit());
         mod.dump(Option.of(outputFile));
         return null;
@@ -117,6 +161,7 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
 
     @Override
     public Value visitCompUnit(SysYParser.CompUnitContext ctx) {
+        printDebugInfo(ctx);
         // First process all declarations (including global variables)
         if (ctx.decl() != null) {
             ctx.decl().forEach(this::visit);
@@ -128,122 +173,191 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         return null;
     }
 
-//
-@Override
-public Value visitFuncDef(SysYParser.FuncDefContext ctx) {
-    String funcName = ctx.IDENT().getText();
 
-    // 确定返回类型
-    Type returnSysYType = ctx.funcType().INT() != null ? IntType.getInstance() : VoidType.getInstance();
-    org.llvm4j.llvm4j.Type returnLLVMType = returnSysYType instanceof IntType ?
-            i32 : context.getVoidType();
+    @Override
+    public Value visitFuncDef(SysYParser.FuncDefContext ctx) {
+        printDebugInfo(ctx);
+        String funcName = ctx.IDENT().getText();
 
-    // 处理参数类型
-    java.util.List<org.llvm4j.llvm4j.Type> paramLLVMTypes = new java.util.ArrayList<>();
-    java.util.List<Type> paramSysYTypes = new java.util.ArrayList<>();
+        // 创建新的函数作用域
+        ValueScope oldScope = currentScope;
+        currentScope = new ValueScope(null);  // 函数作用域不继承外部作用域
 
-    if (ctx.funcFParams() != null) {
-        for (SysYParser.FuncFParamContext param : ctx.funcFParams().funcFParam()) {
-            paramLLVMTypes.add(i32);
-            paramSysYTypes.add(IntType.getInstance());
+        org.llvm4j.llvm4j.Type returnLLVMType = ctx.funcType().INT() != null ?
+                i32 : context.getVoidType();
+
+        java.util.List<org.llvm4j.llvm4j.Type> paramLLVMTypes = new java.util.ArrayList<>();
+        if (ctx.funcFParams() != null) {
+            for (SysYParser.FuncFParamContext param : ctx.funcFParams().funcFParam()) {
+                paramLLVMTypes.add(i32);
+            }
         }
+
+        var funcType = context.getFunctionType(
+                returnLLVMType,
+                paramLLVMTypes.toArray(new org.llvm4j.llvm4j.Type[0]),
+                false
+        );
+        var function = mod.addFunction(funcName, funcType);
+
+        BasicBlock entryBlock = context.newBasicBlock("entry");
+        function.addBasicBlock(entryBlock);
+        builder.positionAfter(entryBlock);
+
+        if (ctx.funcFParams() != null) {
+            var params = ctx.funcFParams().funcFParam();
+            var funcParams = function.getParameters();
+            for (int i = 0; i < params.size(); i++) {
+                String paramName = params.get(i).IDENT().getText();
+                Value paramAlloc = builder.buildAlloca(i32, Option.of(paramName));
+                builder.buildStore(paramAlloc, funcParams[i]);
+                currentScope.declare(paramName, paramAlloc);
+            }
+        }
+
+        visit(ctx.block());
+
+
+        // 恢复原作用域
+        currentScope = oldScope;
+        return function;
     }
 
-    // 创建函数类型和函数
-    var funcType = context.getFunctionType(
-            returnLLVMType,
-            paramLLVMTypes.toArray(new org.llvm4j.llvm4j.Type[0]),
-            false
-    );
-    var function = mod.addFunction(funcName, funcType);
-
-    // 创建入口基本块
-    BasicBlock entryBlock = context.newBasicBlock("entry");
-    function.addBasicBlock(entryBlock);
-    builder.positionAfter(entryBlock);  // 使用positionAtEnd而不是positionAfter
-
-    // 处理参数
-    if (ctx.funcFParams() != null) {
-        var params = ctx.funcFParams().funcFParam();
-        var funcParams = function.getParameters();
-        for (int i = 0; i < params.size(); i++) {
-            String paramName = params.get(i).IDENT().getText();
-            Value paramAlloc = builder.buildAlloca(i32, Option.of(paramName));
-            builder.buildStore(paramAlloc, funcParams[i]);
-            localVars.put(paramName, paramAlloc);
-        }
-    }
-
-    // 访问函数体
-    visit(ctx.block());
-
-//    if (returnSysYType instanceof VoidType) {
-//        builder.buildReturn(Option.empty());
-//    } else {
-//        builder.buildReturn(Option.of(i32.getConstant(0, false)));
-//    }
-
-    // 清理局部变量
-    localVars.clear();
-    return function;
-}
 
     @Override
     public Value visitStmt(SysYParser.StmtContext ctx) {
+        printDebugInfo(ctx);
+
+        Function currentFunction = builder.getInsertionBlock()
+                .unwrap()
+                .getFunction()
+                .unwrap();
+
         if (ctx.RETURN() != null) {
             if (ctx.exp() != null) {
                 Value returnValue = visit(ctx.exp());
-                return builder.buildReturn(Option.of(returnValue));
+                builder.buildReturn(Option.of(returnValue));
             } else {
-                return builder.buildReturn(Option.empty());
+                builder.buildReturn(Option.empty());
             }
-        } else if (ctx.IF() != null) {
-            // 创建基本块
-            BasicBlock ifTrue = context.newBasicBlock("if.then");
-            BasicBlock ifFalse = ctx.ELSE() != null ? context.newBasicBlock("if.else") : null;
-            BasicBlock ifEnd = context.newBasicBlock("if.end");
+        } else if (ctx.WHILE() != null) {
+            BasicBlock condBlock = context.newBasicBlock("whileCond");
+            BasicBlock loopBody = context.newBasicBlock("whileBody");
+            BasicBlock afterLoop = context.newBasicBlock("whileNext");
 
-            // 确保当前基本块以条件分支结束
+            currentFunction.addBasicBlock(condBlock);
+            currentFunction.addBasicBlock(loopBody);
+            currentFunction.addBasicBlock(afterLoop);
+
+            builder.buildBranch(condBlock);
+            builder.positionAfter(condBlock);
+
             Value condition = visit(ctx.cond());
-            builder.buildConditionalBranch(condition, ifTrue,
-                    ifFalse != null ? ifFalse : ifEnd);
+            // 转换condition为i32并进行比较
+            Value condAsInt = builder.buildZeroExt(condition, i32, Option.of("cond_"));
+            Value finalCond = builder.buildIntCompare(
+                    IntPredicate.NotEqual,
+                    condAsInt,
+                    i32.getConstant(0, false),
+                    Option.of("cond_")
+            );
 
-            // 处理then分支
-            builder.positionAfter(ifTrue);
+            loopStack.push(new LoopBlocks(condBlock, afterLoop));
+            builder.buildConditionalBranch(finalCond, loopBody, afterLoop);
+
+            builder.positionAfter(loopBody);
+            visit(ctx.stmt(0));
+
+            if (builder.getInsertionBlock().isSome()) {
+                builder.buildBranch(condBlock);
+            }
+
+            builder.positionAfter(afterLoop);
+            loopStack.pop();
+
+        } else if (ctx.IF() != null) {
+            Value condition = visit(ctx.cond());
+            // 转换condition为i32并进行比较
+            Value condAsInt = builder.buildZeroExt(condition, i32, Option.of("cond_"));
+            Value finalCond = builder.buildIntCompare(
+                    IntPredicate.NotEqual,
+                    condAsInt,
+                    i32.getConstant(0, false),
+                    Option.of("cond_")
+            );
+
+            BasicBlock thenBlock = context.newBasicBlock("if_true_");
+            BasicBlock elseBlock = context.newBasicBlock("if_false_");
+            BasicBlock mergeBlock = context.newBasicBlock("if_next_");
+
+            currentFunction.addBasicBlock(thenBlock);
+            currentFunction.addBasicBlock(elseBlock);
+            currentFunction.addBasicBlock(mergeBlock);
+
+            builder.buildConditionalBranch(finalCond, thenBlock, elseBlock);
+
+            builder.positionAfter(thenBlock);
             visit(ctx.stmt(0));
             if (builder.getInsertionBlock().isSome()) {
-                builder.buildBranch(ifEnd);
+                builder.buildBranch(mergeBlock);
             }
 
-            // 处理else分支（如果存在）
-            if (ctx.ELSE() != null) {
-                builder.positionAfter(ifFalse);
+            builder.positionAfter(elseBlock);
+            if (ctx.stmt(1) != null) {
                 visit(ctx.stmt(1));
-                if (builder.getInsertionBlock().isSome()) {
-                    builder.buildBranch(ifEnd);
-                }
+            }
+            if (builder.getInsertionBlock().isSome()) {
+                builder.buildBranch(mergeBlock);
             }
 
-            // 继续在ifEnd块中生成代码
-            builder.positionAfter(ifEnd);
-            return null;
+            builder.positionAfter(mergeBlock);
+        } else if (ctx.BREAK() != null) {
+            if (loopStack.isEmpty()) {
+                throw new RuntimeException("Break statement outside loop");
+            }
+            builder.buildBranch(loopStack.peek().afterBlock);
+        } else if (ctx.CONTINUE() != null) {
+            if (loopStack.isEmpty()) {
+                throw new RuntimeException("Continue statement outside loop");
+            }
+            builder.buildBranch(loopStack.peek().condBlock);
+        } else if (ctx.block() != null) {
+            return visit(ctx.block());
+        } else if (ctx.lVal() != null) {
+            Value lvalue = visit(ctx.lVal());
+            Value rvalue = visit(ctx.exp());
+            return builder.buildStore(lvalue, rvalue);
+        } else if (ctx.exp() != null) {
+            return visit(ctx.exp());
         }
-        return super.visitStmt(ctx);
+        return null;
     }
+
 
     @Override
     public Value visitBlock(SysYParser.BlockContext ctx) {
+        printDebugInfo(ctx);
+
+        // 创建新的作用域
+        ValueScope oldScope = currentScope;
+        currentScope = new ValueScope(oldScope);
+
+        // 访问块中的语句
         ctx.blockItem().forEach(this::visit);
+
+        // 恢复原作用域
+        currentScope = oldScope;
         return null;
     }
 
     @Override
     public Value visitCond(SysYParser.CondContext ctx) {
+
+        printDebugInfo(ctx);
         if (ctx.exp() != null) {
             Value val = visit(ctx.exp());
-            // 比较是否不等于0
             return builder.buildIntCompare(
-                    IntPredicate.NotEqual,
+                    IntPredicate.SignedLessEqual,
                     val,
                     i32.getConstant(0, false),
                     Option.of("cond_")
@@ -268,11 +382,12 @@ public Value visitFuncDef(SysYParser.FuncDefContext ctx) {
                     Option.of("cmp_")
             );
         } else if (ctx.LE() != null) {
+            // 直接使用有符号整数比较
             return builder.buildIntCompare(
                     IntPredicate.SignedLessEqual,
                     left,
                     right,
-                    Option.of("cmp_")
+                    Option.of("cond_")
             );
         } else if (ctx.GE() != null) {
             return builder.buildIntCompare(
@@ -306,6 +421,9 @@ public Value visitFuncDef(SysYParser.FuncDefContext ctx) {
 
     @Override
     public Value visitExp(SysYParser.ExpContext ctx) {
+
+
+        printDebugInfo(ctx);
         if (ctx.number() != null) {
             int value = Integer.decode(ctx.number().INTEGER_CONST().getText());
             return i32.getConstant(value, false);

@@ -1,0 +1,27 @@
+; ModuleID = 'module'
+source_filename = "module"
+
+@p = global i32 2
+
+define i32 @main() {
+entry:
+  %a = alloca i32, align 4
+  store i32 1, i32* %a, align 4
+  %p_val = load i32, i32* @p, align 4
+  %tmp_ = add i32 1, %p_val
+  store i32 %tmp_, i32* %a, align 4
+  %a_val = load i32, i32* %a, align 4
+  %cond_ = icmp ne i32 %a_val, 0
+  %cmp_ = icmp eq i1 %cond_, false
+  br i1 %cmp_, label %if.then, label %if.end
+
+if.then:                                          ; preds = %entry
+  store i32 1, i32* %a, align 4
+  br label %if.end
+
+if.end:                                           ; preds = %if.then, %entry
+  %a_val1 = load i32, i32* %a, align 4
+  %p_val2 = load i32, i32* @p, align 4
+  %tmp_3 = add i32 %a_val1, %p_val2
+  ret i32 %tmp_3
+}
