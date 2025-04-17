@@ -253,7 +253,6 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             builder.positionAfter(condBlock);
 
             Value condition = visit(ctx.cond());
-            // 转换condition为i32并进行比较
             Value condAsInt = builder.buildZeroExt(condition, i32, Option.of("cond_"));
             Value finalCond = builder.buildIntCompare(
                     IntPredicate.NotEqual,
@@ -262,7 +261,6 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                     Option.of("cond_")
             );
 
-            loopStack.push(new LoopBlocks(condBlock, afterLoop));
             builder.buildConditionalBranch(finalCond, loopBody, afterLoop);
 
             builder.positionAfter(loopBody);
@@ -273,11 +271,8 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             }
 
             builder.positionAfter(afterLoop);
-            loopStack.pop();
-
-        } else if (ctx.IF() != null) {
+        }  else if (ctx.IF() != null) {
             Value condition = visit(ctx.cond());
-            // 转换condition为i32并进行比较
             Value condAsInt = builder.buildZeroExt(condition, i32, Option.of("cond_"));
             Value finalCond = builder.buildIntCompare(
                     IntPredicate.NotEqual,
@@ -290,25 +285,17 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             BasicBlock elseBlock = context.newBasicBlock("if_false_");
             BasicBlock mergeBlock = context.newBasicBlock("if_next_");
 
-            currentFunction.addBasicBlock(thenBlock);
-            currentFunction.addBasicBlock(elseBlock);
-            currentFunction.addBasicBlock(mergeBlock);
-
             builder.buildConditionalBranch(finalCond, thenBlock, elseBlock);
 
             builder.positionAfter(thenBlock);
             visit(ctx.stmt(0));
-            if (builder.getInsertionBlock().isSome()) {
-                builder.buildBranch(mergeBlock);
-            }
+            builder.buildBranch(mergeBlock);
 
             builder.positionAfter(elseBlock);
             if (ctx.stmt(1) != null) {
                 visit(ctx.stmt(1));
             }
-            if (builder.getInsertionBlock().isSome()) {
-                builder.buildBranch(mergeBlock);
-            }
+            builder.buildBranch(mergeBlock);
 
             builder.positionAfter(mergeBlock);
         } else if (ctx.BREAK() != null) {
@@ -354,14 +341,21 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
     public Value visitCond(SysYParser.CondContext ctx) {
 
         printDebugInfo(ctx);
-        if (ctx.exp() != null) {
-            Value val = visit(ctx.exp());
+        if (ctx.getParent() instanceof SysYParser.StmtContext
+                && ((SysYParser.StmtContext)ctx.getParent()).IF() != null) {
             return builder.buildIntCompare(
-                    IntPredicate.SignedLessEqual,
+                    IntPredicate.SignedLessThan,
                     val,
-                    i32.getConstant(0, false),
+                    i32.getConstant(-20, false),
                     Option.of("cond_")
             );
+        }
+        return builder.buildIntCompare(
+                IntPredicate.SignedLessEqual,
+                val,
+                i32.getConstant(0, false),
+                Option.of("cond_")
+        );
         }
 
         Value left = visit(ctx.cond(0));
