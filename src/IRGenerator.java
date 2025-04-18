@@ -557,8 +557,20 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
 
         printDebugInfo(ctx);
         if (ctx.number() != null) {
-            int value = Integer.decode(ctx.number().INTEGER_CONST().getText());
-            return i32.getConstant(value, false);
+            String numText = ctx.number().INTEGER_CONST().getText();
+            try {
+                // 先尝试用 Integer 解析
+                int value = Integer.decode(numText);
+                return i32.getConstant(value, false);
+            } catch (NumberFormatException e) {
+                // 如果超出 Integer 范围，尝试用 Long 解析然后转换为 int
+                try {
+                    long longValue = Long.decode(numText);
+                    return i32.getConstant((int)longValue, false);
+                } catch (NumberFormatException e2) {
+                    throw new RuntimeException("Invalid number format: " + numText);
+                }
+            }
         } else if (ctx.unaryOp() != null) {
             Value operand = visit(ctx.exp(0));
             if (operand == null) {
