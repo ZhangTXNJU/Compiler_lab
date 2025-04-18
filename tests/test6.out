@@ -1,52 +1,57 @@
-void main() {
-    int i = 0;
-    while (i < 10) {
-        if (i % 2 == 0) {
-            x = x + i;
-        }
-        else {
-            y[i] = x * i;
-        }
-        i = i + 1;
-    }
-    return;
-}
-const int a = 10;
-const int b = 20;
-const int arr[2] = {1, 2};
-int x = 5;
-int y[10];
-int z = {1, 2, 3};
+; ModuleID = 'module'
+source_filename = "module"
 
-int sum(int x, int y) {
-    return x + y;
+@count = global i32 0
+@n = global i32 3
+
+define void @hanoi(i32 %0, i32 %1, i32 %2, i32 %3) {
+entry:
+  %n = alloca i32, align 4
+  store i32 %0, i32* %n, align 4
+  %source = alloca i32, align 4
+  store i32 %1, i32* %source, align 4
+  %target = alloca i32, align 4
+  store i32 %2, i32* %target, align 4
+  %auxiliary = alloca i32, align 4
+  store i32 %3, i32* %auxiliary, align 4
+  %n_val = load i32, i32* %n, align 4
+  %cmp_ = icmp eq i32 %n_val, 1
+  %cond_ = zext i1 %cmp_ to i32
+  %cond_1 = icmp ne i32 %cond_, 0
+  br i1 %cond_1, label %if_true_, label %if_false_
+
+if_true_:                                         ; preds = %entry
+  %count_val = load i32, i32* @count, align 4
+  %tmp_ = add i32 %count_val, 1
+  store i32 %tmp_, i32* @count, align 4
+  ret void
+  br label %if_next_
+
+if_false_:                                        ; preds = %entry
+  br label %if_next_
+
+if_next_:                                         ; preds = %if_false_, %if_true_
+  %n_val2 = load i32, i32* %n, align 4
+  %tmp_3 = sub i32 %n_val2, 1
+  %source_val = load i32, i32* %source, align 4
+  %auxiliary_val = load i32, i32* %auxiliary, align 4
+  %target_val = load i32, i32* %target, align 4
+  %call_ = call void @hanoi(i32 %tmp_3, i32 %source_val, i32 %auxiliary_val, i32 %target_val)
+  %count_val4 = load i32, i32* @count, align 4
+  %tmp_5 = add i32 %count_val4, 1
+  store i32 %tmp_5, i32* @count, align 4
+  %n_val6 = load i32, i32* %n, align 4
+  %tmp_7 = sub i32 %n_val6, 1
+  %auxiliary_val8 = load i32, i32* %auxiliary, align 4
+  %target_val9 = load i32, i32* %target, align 4
+  %source_val10 = load i32, i32* %source, align 4
+  %call_11 = call void @hanoi(i32 %tmp_7, i32 %auxiliary_val8, i32 %target_val9, i32 %source_val10)
 }
 
-void test() {
-    int result = sum(a, b);
-    if (result > 10) {
-        result = result - 10;
-    }
-    else if (result < 20) {
-        result = result + 10;
-    }
-    return;
-}
-
-int factorial(int n) {
-    if (n <= 1) {
-        return 1;
-    }
-    else {
-        return n * factorial(n - 1);
-    }
-}
-
-void calculate() {
-    int num = 5;
-    int fact = factorial(num);
-    while (count < max) {
-        count = count + 1;
-    }
-    return;
+define i32 @main() {
+entry:
+  %n_val = load i32, i32* @n, align 4
+  %call_ = call void @hanoi(i32 %n_val, i32 1, i32 3, i32 2)
+  %count_val = load i32, i32* @count, align 4
+  ret i32 %count_val
 }

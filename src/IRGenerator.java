@@ -43,8 +43,71 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
 
     @Override
     public Value visitDecl(SysYParser.DeclContext ctx) {
-        return visit(ctx.varDecl());
+        printDebugInfo(ctx);
+        if (ctx.constDecl() != null) {
+            return visit(ctx.constDecl());
+        } else if (ctx.varDecl() != null) {
+            return visit(ctx.varDecl());
+        }
+        throw new RuntimeException("Invalid declaration type");
     }
+
+    @Override
+    public Value visitConstDecl(SysYParser.ConstDeclContext ctx) {
+        printDebugInfo(ctx);
+        ctx.constDef().forEach(this::visit);
+        return null;
+    }
+
+    @Override
+    public Value visitConstDef(SysYParser.ConstDefContext ctx) {
+        printDebugInfo(ctx);
+        String constName = ctx.IDENT().getText();
+        Value value;
+
+        boolean isGlobal = builder.getInsertionBlock().isNone();
+
+        if (isGlobal) {
+            Option<AddressSpace> addressSpace = Option.empty();
+            Result<GlobalVariable, AssertionError> result =
+                    mod.addGlobalVariable(constName, i32, addressSpace);
+
+            try {
+                GlobalVariable globalVar = result.unwrap();
+                value = globalVar;
+
+                Value initVal = visit(ctx.constInitVal());
+                if (initVal instanceof Constant) {
+                    globalVar.setInitializer((Constant)initVal);
+                } else {
+                    throw new RuntimeException("Constant initializer required for const variable: " + constName);
+                }
+                globalVars.put(constName, value);
+            } catch (AssertionError e) {
+                throw new RuntimeException("Failed to create global constant: " + constName, e);
+            }
+        } else {
+            // 局部常量使用普通的局部变量分配
+            value = builder.buildAlloca(i32, Option.of(constName));
+            Value initVal = visit(ctx.constInitVal());
+            builder.buildStore(value, initVal);
+            currentScope.declare(constName, value);
+        }
+        return value;
+    }
+
+    @Override
+    public Value visitConstInitVal(SysYParser.ConstInitValContext ctx) {
+        printDebugInfo(ctx);
+        return visit(ctx.constExp());
+    }
+
+    @Override
+    public Value visitConstExp(SysYParser.ConstExpContext ctx) {
+        printDebugInfo(ctx);
+        return visit(ctx.exp());
+    }
+
     @Override
     public Value visitVarDecl(SysYParser.VarDeclContext ctx) {
         printDebugInfo(ctx);
@@ -228,10 +291,19 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
     public Value visitStmt(SysYParser.StmtContext ctx) {
         printDebugInfo(ctx);
 
-        Function currentFunction = builder.getInsertionBlock()
-                .unwrap()
-                .getFunction()
-                .unwrap();
+        // 安全地获取当前函数
+        Option<BasicBlock> currentBlockOpt = builder.getInsertionBlock();
+        if (currentBlockOpt.isNone()) {
+            throw new RuntimeException("No valid insertion block");
+        }
+
+        BasicBlock currentBlock = currentBlockOpt.unwrap();
+        Option<Function> functionOpt = currentBlock.getFunction();
+        if (functionOpt.isNone()) {
+            throw new RuntimeException("No valid function");
+        }
+
+        Function currentFunction = functionOpt.unwrap();
 
         if (ctx.RETURN() != null) {
             if (ctx.exp() != null) {
@@ -248,6 +320,8 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             currentFunction.addBasicBlock(condBlock);
             currentFunction.addBasicBlock(loopBody);
             currentFunction.addBasicBlock(afterLoop);
+
+            loopStack.push(new LoopBlocks(condBlock, afterLoop));
 
             builder.buildBranch(condBlock);
             builder.positionAfter(condBlock);
@@ -266,12 +340,15 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             builder.positionAfter(loopBody);
             visit(ctx.stmt(0));
 
+            // 检查插入点是否有效
             if (builder.getInsertionBlock().isSome()) {
                 builder.buildBranch(condBlock);
             }
 
             builder.positionAfter(afterLoop);
-        }  else if (ctx.IF() != null) {
+            loopStack.pop();
+
+        } else if (ctx.IF() != null) {
             Value condition = visit(ctx.cond());
             Value condAsInt = builder.buildZeroExt(condition, i32, Option.of("cond_"));
             Value finalCond = builder.buildIntCompare(
@@ -285,19 +362,30 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             BasicBlock elseBlock = context.newBasicBlock("if_false_");
             BasicBlock mergeBlock = context.newBasicBlock("if_next_");
 
+            currentFunction.addBasicBlock(thenBlock);
+            currentFunction.addBasicBlock(elseBlock);
+            currentFunction.addBasicBlock(mergeBlock);
+
             builder.buildConditionalBranch(finalCond, thenBlock, elseBlock);
 
             builder.positionAfter(thenBlock);
             visit(ctx.stmt(0));
-            builder.buildBranch(mergeBlock);
+            // 如果没有显式的return语句，才添加跳转
+            if (!hasReturnStmt(ctx.stmt(0)) && builder.getInsertionBlock().isSome()) {
+                builder.buildBranch(mergeBlock);
+            }
 
             builder.positionAfter(elseBlock);
             if (ctx.stmt(1) != null) {
                 visit(ctx.stmt(1));
             }
-            builder.buildBranch(mergeBlock);
+            if (builder.getInsertionBlock().isSome()) {
+                builder.buildBranch(mergeBlock);
+            }
 
             builder.positionAfter(mergeBlock);
+
+
         } else if (ctx.BREAK() != null) {
             if (loopStack.isEmpty()) {
                 throw new RuntimeException("Break statement outside loop");
@@ -320,7 +408,6 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         return null;
     }
 
-
     @Override
     public Value visitBlock(SysYParser.BlockContext ctx) {
         printDebugInfo(ctx);
@@ -337,25 +424,40 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         return null;
     }
 
+    // 辅助方法：检查是否包含return语句
+    private boolean hasReturnStmt(SysYParser.StmtContext ctx) {
+        return ctx.RETURN() != null;
+    }
+
+    // 辅助方法：检查是否是函数的最后一条语句
+    private boolean isLastStatement(ParseTree ctx) {
+        ParseTree parent = ctx.getParent();
+        while (parent != null && !(parent instanceof SysYParser.FuncDefContext)) {
+            if (parent instanceof SysYParser.BlockContext) {
+                SysYParser.BlockContext block = (SysYParser.BlockContext) parent;
+                return block.blockItem().get(block.blockItem().size() - 1).stmt() == ctx;
+            }
+            parent = parent.getParent();
+        }
+        return false;
+    }
+
     @Override
     public Value visitCond(SysYParser.CondContext ctx) {
 
         printDebugInfo(ctx);
-        if (ctx.getParent() instanceof SysYParser.StmtContext
-                && ((SysYParser.StmtContext)ctx.getParent()).IF() != null) {
-            return builder.buildIntCompare(
-                    IntPredicate.SignedLessThan,
-                    val,
-                    i32.getConstant(-20, false),
-                    Option.of("cond_")
-            );
-        }
-        return builder.buildIntCompare(
-                IntPredicate.SignedLessEqual,
-                val,
-                i32.getConstant(0, false),
-                Option.of("cond_")
-        );
+        if (ctx.exp() != null) {
+            Value val = visit(ctx.exp());
+            if (ctx.getParent() instanceof SysYParser.StmtContext
+                    && ((SysYParser.StmtContext)ctx.getParent()).IF() != null) {
+                return builder.buildIntCompare(
+                        IntPredicate.Equal,
+                        val,
+                        i32.getConstant(1, false),
+                        Option.of("cond_")
+                );
+            }
+            return val;
         }
 
         Value left = visit(ctx.cond(0));

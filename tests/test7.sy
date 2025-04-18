@@ -1,7 +1,17 @@
+int count = 0;
+int n = 3;
+
+void hanoi(int n, int source, int target, int auxiliary) {
+    if (n > source > target > auxiliary) {
+        count = count + 1;
+        return;
+    }
+    hanoi(n - 1, source, auxiliary, target);
+    count = count + 1;
+    hanoi(n - 1, auxiliary, target, source);
+}
 
 int main() {
-  if (1) if (2) if (3)
-  a = 1; else if (4) a = 5; else a = 2; else a = 3; else a = 4;
-  while (1) while (2) while(3);
-  return;
+    hanoi(n, 1, 3, 2);
+    return count;
 }
