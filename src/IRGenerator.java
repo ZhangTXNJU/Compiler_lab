@@ -19,6 +19,8 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
 
     private final Map<String, Value> globalVars = new HashMap<>();
     //private final Map<String, Value> localVars = new HashMap<>();
+    private final Map<String, org.llvm4j.llvm4j.Type> functionReturnTypes = new HashMap<>();
+
     private ValueScope currentScope;
     private static class LoopBlocks {
         BasicBlock condBlock;
@@ -245,9 +247,13 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         // 创建新的函数作用域
         ValueScope oldScope = currentScope;
         currentScope = new ValueScope(null);  // 函数作用域不继承外部作用域
-
+        boolean isVoidFunction = ctx.funcType().VOID() != null;
         org.llvm4j.llvm4j.Type returnLLVMType = ctx.funcType().INT() != null ?
                 i32 : context.getVoidType();
+        org.llvm4j.llvm4j.Type returnType = isVoidFunction ?
+                context.getVoidType() : i32;
+
+        functionReturnTypes.put(funcName, returnType);
 
         java.util.List<org.llvm4j.llvm4j.Type> paramLLVMTypes = new java.util.ArrayList<>();
         if (ctx.funcFParams() != null) {
@@ -279,7 +285,16 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         }
 
         visit(ctx.block());
-
+// 检查最后一个基本块是否有终止指令
+        Option<BasicBlock> lastBlock = builder.getInsertionBlock();
+        if (lastBlock.isSome() && !hasTerminator(lastBlock)) {
+            if (isVoidFunction) {
+                builder.buildReturn(Option.empty());  // 添加 ret void
+            } else {
+                // 对于非void函数，如果没有return语句，添加一个默认返回值0
+                builder.buildReturn(Option.of(i32.getConstant(0, false)));
+            }
+        }
 
         // 恢复原作用域
         currentScope = oldScope;
@@ -371,7 +386,7 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             builder.positionAfter(thenBlock);
             visit(ctx.stmt(0));
             // 如果没有显式的return语句，才添加跳转
-            if (!hasReturnStmt(ctx.stmt(0)) && builder.getInsertionBlock().isSome()) {
+            if (!hasTerminator(builder.getInsertionBlock())) {
                 builder.buildBranch(mergeBlock);
             }
 
@@ -379,7 +394,7 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             if (ctx.stmt(1) != null) {
                 visit(ctx.stmt(1));
             }
-            if (builder.getInsertionBlock().isSome()) {
+            if (!hasTerminator(builder.getInsertionBlock())) {
                 builder.buildBranch(mergeBlock);
             }
 
@@ -407,6 +422,17 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         }
         return null;
     }
+
+    // 辅助方法：检查基本块是否有终止指令，避免多余的跳转等
+    private boolean hasTerminator(Option<BasicBlock> blockOpt) {
+        if (blockOpt.isNone()) {
+            return true;
+        }
+        // 获取基本块当前的插入点位置
+        // 如果没有有效的插入点，说明基本块已经有终止指令
+        return builder.getInsertionBlock().isNone();
+    }
+
 
     @Override
     public Value visitBlock(SysYParser.BlockContext ctx) {
@@ -444,16 +470,15 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
 
     @Override
     public Value visitCond(SysYParser.CondContext ctx) {
-
         printDebugInfo(ctx);
         if (ctx.exp() != null) {
             Value val = visit(ctx.exp());
             if (ctx.getParent() instanceof SysYParser.StmtContext
                     && ((SysYParser.StmtContext)ctx.getParent()).IF() != null) {
                 return builder.buildIntCompare(
-                        IntPredicate.Equal,
+                        IntPredicate.NotEqual,
                         val,
-                        i32.getConstant(1, false),
+                        i32.getConstant(0, false),
                         Option.of("cond_")
                 );
             }
@@ -463,56 +488,67 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         Value left = visit(ctx.cond(0));
         Value right = visit(ctx.cond(1));
 
+        // 确保操作数是 i32 类型
+        if (!(left.getType().equals(i32))) {
+            left = builder.buildZeroExt(left, i32, Option.of("ext_"));
+        }
+        if (!(right.getType().equals(i32))) {
+            right = builder.buildZeroExt(right, i32, Option.of("ext_"));
+        }
+
+        Value result;
         if (ctx.LT() != null) {
-            return builder.buildIntCompare(
+            result = builder.buildIntCompare(
                     IntPredicate.SignedLessThan,
                     left,
                     right,
                     Option.of("cmp_")
             );
         } else if (ctx.GT() != null) {
-            return builder.buildIntCompare(
+            result = builder.buildIntCompare(
                     IntPredicate.SignedGreaterThan,
                     left,
                     right,
                     Option.of("cmp_")
             );
         } else if (ctx.LE() != null) {
-            // 直接使用有符号整数比较
-            return builder.buildIntCompare(
+            result = builder.buildIntCompare(
                     IntPredicate.SignedLessEqual,
                     left,
                     right,
                     Option.of("cond_")
             );
         } else if (ctx.GE() != null) {
-            return builder.buildIntCompare(
+            result = builder.buildIntCompare(
                     IntPredicate.SignedGreaterEqual,
                     left,
                     right,
                     Option.of("cmp_")
             );
         } else if (ctx.EQ() != null) {
-            return builder.buildIntCompare(
+            result = builder.buildIntCompare(
                     IntPredicate.Equal,
                     left,
                     right,
                     Option.of("cmp_")
             );
         } else if (ctx.NEQ() != null) {
-            return builder.buildIntCompare(
+            result = builder.buildIntCompare(
                     IntPredicate.NotEqual,
                     left,
                     right,
                     Option.of("cmp_")
             );
         } else if (ctx.AND() != null) {
-            return builder.buildLogicalAnd(left, right, Option.of("and_"));
+            result = builder.buildLogicalAnd(left, right, Option.of("and_"));
         } else if (ctx.OR() != null) {
-            return builder.buildLogicalOr(left, right, Option.of("or_"));
+            result = builder.buildLogicalOr(left, right, Option.of("or_"));
+        } else {
+            throw new RuntimeException("Unknown conditional operator");
         }
 
-        throw new RuntimeException("Unknown conditional operator");
+        // 将结果转换为 i32 类型
+        return builder.buildZeroExt(result, i32, Option.of("cond_"));
     }
 
     @Override
@@ -529,21 +565,35 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                 throw new RuntimeException("Invalid operand for unary operation");
             }
             String op = ctx.unaryOp().getText();
-            if (op.equals("-")) {
-                return builder.buildIntSub(
-                        i32.getConstant(0, false),
-                        operand,
-                        WrapSemantics.Unspecified,
-                        Option.of("neg")
-                );
+            switch (op) {
+                case "-":
+                    return builder.buildIntSub(
+                            i32.getConstant(0, false),
+                            operand,
+                            WrapSemantics.Unspecified,
+                            Option.of("neg")
+                    );
+                case "!":
+                    // 将操作数与0比较，如果相等返回1，否则返回0
+                    Value cmp = builder.buildIntCompare(
+                            IntPredicate.Equal,
+                            operand,
+                            i32.getConstant(0, false),
+                            Option.of("not_cmp")
+                    );
+                    // 将 i1 扩展为 i32
+                    return builder.buildZeroExt(cmp, i32, Option.of("not_result"));
+                case "+":
+                    // 一元加号不需要做任何操作
+                    return operand;
+                default:
+                    throw new RuntimeException("Unknown unary operator: " + op);
             }
-            return operand;
         } else if (ctx.lVal() != null) {
             return visit(ctx.lVal());
         } else if (ctx.IDENT() != null && ctx.L_PAREN() != null) {  // 函数调用
             String funcName = ctx.IDENT().getText();
-            Function function = mod.getFunction(funcName)
-                    .unwrap();
+            Function function = mod.getFunction(funcName).unwrap();
 
             Value[] args = new Value[]{};
             if (ctx.funcRParams() != null) {
@@ -554,7 +604,20 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                 }
             }
 
-            return builder.buildCall(function, args, Option.of("call_"));
+            // 从映射表中获取返回类型
+            org.llvm4j.llvm4j.Type returnType = functionReturnTypes.get(funcName);
+            if (returnType == null) {
+                throw new RuntimeException("Unknown function return type: " + funcName);
+            }
+
+            if (returnType.isVoidType()) {
+                // void 类型函数调用不需要返回值
+                builder.buildCall(function, args, Option.empty());
+                return null;
+            } else {
+                // 非 void 类型函数调用需要返回值
+                return builder.buildCall(function, args, Option.of("call_"));
+            }
         } else if (ctx.exp().size() == 1) {  // 处理括号
             return visit(ctx.exp(0));
         } else if (ctx.getChildCount() == 3 && ctx.exp().size() == 2) {  // 二元运算

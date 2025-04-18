@@ -1,174 +1,66 @@
 ; ModuleID = 'module'
 source_filename = "module"
 
-@a = global i32 10
-@b = global i32 20
-@x = global i32 5
-@y = global i32 10
-
-define void @do_nothing() {
-entry:
-}
-
-define i32 @main() {
-entry:
-  %i = alloca i32, align 4
-  store i32 0, i32* %i, align 4
-  br label %whileCond
-
-whileCond:                                        ; preds = %if_next_, %entry
-  %i_val = load i32, i32* %i, align 4
-  %cmp_ = icmp slt i32 %i_val, 10
-  %cond_ = zext i1 %cmp_ to i32
-  %cond_1 = icmp ne i32 %cond_, 0
-  br i1 %cond_1, label %whileBody, label %whileNext
-
-whileBody:                                        ; preds = %whileCond
-  %i_val2 = load i32, i32* %i, align 4
-  %tmp_ = srem i32 %i_val2, 2
-  %cmp_3 = icmp eq i32 %tmp_, 0
-  %cond_4 = zext i1 %cmp_3 to i32
-  %cond_5 = icmp ne i32 %cond_4, 0
-  br i1 %cond_5, label %if_true_, label %if_false_
-
-whileNext:                                        ; preds = %whileCond
-  %call_ = call void @do_nothing()
-  %i_val13 = load i32, i32* %i, align 4
-  ret i32 %i_val13
-
-if_true_:                                         ; preds = %whileBody
-  %x_val = load i32, i32* @x, align 4
-  %i_val6 = load i32, i32* %i, align 4
-  %tmp_7 = add i32 %x_val, %i_val6
-  store i32 %tmp_7, i32* @x, align 4
-  br label %if_next_
-
-if_false_:                                        ; preds = %whileBody
-  %x_val8 = load i32, i32* @x, align 4
-  %i_val9 = load i32, i32* %i, align 4
-  %tmp_10 = mul i32 %x_val8, %i_val9
-  store i32 %tmp_10, i32* @y, align 4
-  br label %if_next_
-
-if_next_:                                         ; preds = %if_false_, %if_true_
-  %i_val11 = load i32, i32* %i, align 4
-  %tmp_12 = add i32 %i_val11, 1
-  store i32 %tmp_12, i32* %i, align 4
-  br label %whileCond
-}
-
-define i32 @sum(i32 %0, i32 %1) {
+define i32 @max(i32 %0, i32 %1) {
 entry:
   %x = alloca i32, align 4
   store i32 %0, i32* %x, align 4
   %y = alloca i32, align 4
   store i32 %1, i32* %y, align 4
-  store i32 10, i32* %x, align 4
-  store i32 20, i32* %y, align 4
   %x_val = load i32, i32* %x, align 4
   %y_val = load i32, i32* %y, align 4
-  %tmp_ = add i32 %x_val, %y_val
-  ret i32 %tmp_
-}
-
-define void @test() {
-entry:
-  %result = alloca i32, align 4
-  %a_val = load i32, i32* @a, align 4
-  %b_val = load i32, i32* @b, align 4
-  %call_ = call i32 @sum(i32 %a_val, i32 %b_val)
-  store i32 %call_, i32* %result, align 4
-  %result_val = load i32, i32* %result, align 4
-  %cmp_ = icmp sgt i32 %result_val, 10
-  %result_val1 = load i32, i32* %result, align 4
-  %cmp_2 = icmp slt i32 %result_val1, 15
-  %and_ = and i1 %cmp_, %cmp_2
-  %cond_ = zext i1 %and_ to i32
-  %cond_3 = icmp ne i32 %cond_, 0
-  br i1 %cond_3, label %if_true_, label %if_false_
+  %cmp_ = icmp sgt i32 %x_val, %y_val
+  %cond_ = zext i1 %cmp_ to i32
+  %cond_1 = icmp ne i32 %cond_, 0
+  br i1 %cond_1, label %if_true_, label %if_false_
 
 if_true_:                                         ; preds = %entry
-  %result_val4 = load i32, i32* %result, align 4
-  %tmp_ = sub i32 %result_val4, 10
-  store i32 %tmp_, i32* %result, align 4
+  %x_val2 = load i32, i32* %x, align 4
+  ret i32 %x_val2
   br label %if_next_
 
 if_false_:                                        ; preds = %entry
-  %result_val5 = load i32, i32* %result, align 4
-  %cmp_6 = icmp slt i32 %result_val5, 20
-  %cond_7 = zext i1 %cmp_6 to i32
-  %cond_8 = icmp ne i32 %cond_7, 0
-  br i1 %cond_8, label %if_true_9, label %if_false_10
-
-if_next_:                                         ; preds = %if_next_11, %if_true_
-
-if_true_9:                                        ; preds = %if_false_
-  %result_val12 = load i32, i32* %result, align 4
-  %tmp_13 = add i32 %result_val12, 10
-  store i32 %tmp_13, i32* %result, align 4
-  br label %if_next_11
-
-if_false_10:                                      ; preds = %if_false_
-  br label %if_next_11
-
-if_next_11:                                       ; preds = %if_false_10, %if_true_9
-  br label %if_next_
-}
-
-define i32 @factorial(i32 %0) {
-entry:
-  %n = alloca i32, align 4
-  store i32 %0, i32* %n, align 4
-  %n_val = load i32, i32* %n, align 4
-  %cond_ = icmp sle i32 %n_val, 1
-  %cond_1 = zext i1 %cond_ to i32
-  %cond_2 = icmp ne i32 %cond_1, 0
-  br i1 %cond_2, label %if_true_, label %if_false_
-
-if_true_:                                         ; preds = %entry
-  ret i32 1
-  br label %if_next_
-
-if_false_:                                        ; preds = %entry
-  %n_val3 = load i32, i32* %n, align 4
-  %n_val4 = load i32, i32* %n, align 4
-  %tmp_ = sub i32 %n_val4, 1
-  %call_ = call i32 @factorial(i32 %tmp_)
-  %tmp_5 = mul i32 %n_val3, %call_
-  ret i32 %tmp_5
+  %y_val3 = load i32, i32* %y, align 4
+  ret i32 %y_val3
   br label %if_next_
 
 if_next_:                                         ; preds = %if_false_, %if_true_
 }
 
-define void @calculate() {
+define i32 @gcd(i32 %0, i32 %1) {
 entry:
-  %num = alloca i32, align 4
-  store i32 5, i32* %num, align 4
-  %fact = alloca i32, align 4
-  %num_val = load i32, i32* %num, align 4
-  %call_ = call i32 @factorial(i32 %num_val)
-  store i32 %call_, i32* %fact, align 4
-  %count = alloca i32, align 4
-  store i32 0, i32* %count, align 4
-  %max = alloca i32, align 4
-  store i32 10, i32* %max, align 4
+  %a = alloca i32, align 4
+  store i32 %0, i32* %a, align 4
+  %b = alloca i32, align 4
+  store i32 %1, i32* %b, align 4
   br label %whileCond
 
 whileCond:                                        ; preds = %whileBody, %entry
-  %count_val = load i32, i32* %count, align 4
-  %max_val = load i32, i32* %max, align 4
-  %cmp_ = icmp slt i32 %count_val, %max_val
-  %cond_ = zext i1 %cmp_ to i32
-  %cond_1 = icmp ne i32 %cond_, 0
-  br i1 %cond_1, label %whileBody, label %whileNext
+  %b_val = load i32, i32* %b, align 4
+  %cond_ = icmp ne i32 %b_val, 0
+  br i1 %cond_, label %whileBody, label %whileNext
 
 whileBody:                                        ; preds = %whileCond
-  %count_val2 = load i32, i32* %count, align 4
-  %tmp_ = add i32 %count_val2, 1
-  store i32 %tmp_, i32* %count, align 4
+  %r = alloca i32, align 4
+  %a_val = load i32, i32* %a, align 4
+  %b_val1 = load i32, i32* %b, align 4
+  %tmp_ = srem i32 %a_val, %b_val1
+  store i32 %tmp_, i32* %r, align 4
+  %b_val2 = load i32, i32* %b, align 4
+  store i32 %b_val2, i32* %a, align 4
+  %r_val = load i32, i32* %r, align 4
+  store i32 %r_val, i32* %b, align 4
   br label %whileCond
 
 whileNext:                                        ; preds = %whileCond
-  ret void
+  %a_val3 = load i32, i32* %a, align 4
+  ret i32 %a_val3
+}
+
+define i32 @main() {
+entry:
+  %call_ = call i32 @gcd(i32 7, i32 2)
+  %call_1 = call i32 @gcd(i32 18, i32 12)
+  %call_2 = call i32 @max(i32 %call_, i32 %call_1)
+  ret i32 %call_2
 }
