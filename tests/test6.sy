@@ -1,17 +1,15 @@
-int count = 0;
-int n = 3;
+int a = 0;
 
-void hanoi(int n, int source, int target, int auxiliary) {
-    if (n == 1) {
-        count = count + 1;
-        return;
-    }
-    hanoi(n - 1, source, auxiliary, target);
-    count = count + 1;
-    hanoi(n - 1, auxiliary, target, source);
+int fib(){
+    a = 1;
+    return 1;
 }
 
-int main() {
-    hanoi(n, 1, 3, 2);
-    return count;
+int main(){
+if(a > 0&& fib()){
+return 211;
+} else if(a == 0 || fib()){
+a = 114;
+}
+return a;
 }

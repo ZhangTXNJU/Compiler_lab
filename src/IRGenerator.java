@@ -485,6 +485,85 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             return val;
         }
 
+        // 先判断是否为AND/OR，实现短路机制
+        if (ctx.AND() != null) {
+            BasicBlock rightBlock = context.newBasicBlock("and_right");
+            BasicBlock mergeBlock = context.newBasicBlock("and_merge");
+            BasicBlock currentBlock = builder.getInsertionBlock().unwrap();
+
+            Function currentFunction = currentBlock.getFunction().unwrap();
+            currentFunction.addBasicBlock(rightBlock);
+            currentFunction.addBasicBlock(mergeBlock);
+
+            Value leftVal = visit(ctx.cond(0));
+            Value leftCond = builder.buildIntCompare(
+                    IntPredicate.NotEqual,
+                    leftVal,
+                    i32.getConstant(0, false),
+                    Option.of("left_cond")
+            );
+
+            builder.buildConditionalBranch(leftCond, rightBlock, mergeBlock);
+
+            builder.positionAfter(rightBlock);
+            Value rightVal = visit(ctx.cond(1));
+            Value rightCond = builder.buildIntCompare(
+                    IntPredicate.NotEqual,
+                    rightVal,
+                    i32.getConstant(0, false),
+                    Option.of("right_cond")
+            );
+            Value rightExtended = builder.buildZeroExt(rightCond, i32, Option.of("right_ext"));
+            builder.buildBranch(mergeBlock);
+
+            builder.positionAfter(mergeBlock);
+            PhiInstruction phi = builder.buildPhi(i32, Option.of("and_phi"));
+            phi.addIncoming(
+                    kotlin.TuplesKt.to(currentBlock, i32.getConstant(0, false)),
+                    kotlin.TuplesKt.to(rightBlock, rightExtended)
+            );
+            return phi;
+
+        } else if (ctx.OR() != null) {
+            BasicBlock rightBlock = context.newBasicBlock("or_right");
+            BasicBlock mergeBlock = context.newBasicBlock("or_merge");
+            BasicBlock currentBlock = builder.getInsertionBlock().unwrap();
+
+            Function currentFunction = currentBlock.getFunction().unwrap();
+            currentFunction.addBasicBlock(rightBlock);
+            currentFunction.addBasicBlock(mergeBlock);
+
+            Value leftVal = visit(ctx.cond(0));
+            Value leftCond = builder.buildIntCompare(
+                    IntPredicate.NotEqual,
+                    leftVal,
+                    i32.getConstant(0, false),
+                    Option.of("left_cond")
+            );
+
+            builder.buildConditionalBranch(leftCond, mergeBlock, rightBlock);
+
+            builder.positionAfter(rightBlock);
+            Value rightVal = visit(ctx.cond(1));
+            Value rightCond = builder.buildIntCompare(
+                    IntPredicate.NotEqual,
+                    rightVal,
+                    i32.getConstant(0, false),
+                    Option.of("right_cond")
+            );
+            Value rightExtended = builder.buildZeroExt(rightCond, i32, Option.of("right_ext"));
+            builder.buildBranch(mergeBlock);
+
+            builder.positionAfter(mergeBlock);
+            PhiInstruction phi = builder.buildPhi(i32, Option.of("or_phi"));
+            phi.addIncoming(
+                    kotlin.TuplesKt.to(currentBlock, i32.getConstant(1, false)),
+                    kotlin.TuplesKt.to(rightBlock, rightExtended)
+            );
+            return phi;
+        }
+
+        // 对于其他条件运算符，正常处理两个操作数
         Value left = visit(ctx.cond(0));
         Value right = visit(ctx.cond(1));
 
@@ -539,15 +618,10 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                     right,
                     Option.of("cmp_")
             );
-        } else if (ctx.AND() != null) {
-            result = builder.buildLogicalAnd(left, right, Option.of("and_"));
-        } else if (ctx.OR() != null) {
-            result = builder.buildLogicalOr(left, right, Option.of("or_"));
         } else {
             throw new RuntimeException("Unknown conditional operator");
         }
 
-        // 将结果转换为 i32 类型
         return builder.buildZeroExt(result, i32, Option.of("cond_"));
     }
 

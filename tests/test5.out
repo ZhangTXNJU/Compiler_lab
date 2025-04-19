@@ -1,8 +1,68 @@
 ; ModuleID = 'module'
 source_filename = "module"
 
+@a = global i32 0
+
+define i32 @fib() {
+entry:
+  store i32 1, i32* @a, align 4
+  ret i32 1
+  ret i32 0
+}
+
 define i32 @main() {
 entry:
-  ret i32 -1
+  %a_val = load i32, i32* @a, align 4
+  %cmp_ = icmp sgt i32 %a_val, 0
+  %cond_ = zext i1 %cmp_ to i32
+  %left_cond = icmp ne i32 %cond_, 0
+  br i1 %left_cond, label %and_right, label %and_merge
+
+and_right:                                        ; preds = %entry
+  %call_ = call i32 @fib()
+  %right_cond = icmp ne i32 %call_, 0
+  %right_ext = zext i1 %right_cond to i32
+  br label %and_merge
+
+and_merge:                                        ; preds = %and_right, %entry
+  %and_phi = phi i32 [ 0, %entry ], [ %right_ext, %and_right ]
+  %cond_1 = icmp ne i32 %and_phi, 0
+  br i1 %cond_1, label %if_true_, label %if_false_
+
+if_true_:                                         ; preds = %and_merge
+  ret i32 211
+  br label %if_next_
+
+if_false_:                                        ; preds = %and_merge
+  %a_val2 = load i32, i32* @a, align 4
+  %cmp_3 = icmp eq i32 %a_val2, 0
+  %cond_4 = zext i1 %cmp_3 to i32
+  %left_cond5 = icmp ne i32 %cond_4, 0
+  br i1 %left_cond5, label %or_merge, label %or_right
+
+if_next_:                                         ; preds = %if_next_12, %if_true_
+  %a_val13 = load i32, i32* @a, align 4
+  ret i32 %a_val13
   ret i32 0
+
+or_right:                                         ; preds = %if_false_
+  %call_6 = call i32 @fib()
+  %right_cond7 = icmp ne i32 %call_6, 0
+  %right_ext8 = zext i1 %right_cond7 to i32
+  br label %or_merge
+
+or_merge:                                         ; preds = %or_right, %if_false_
+  %or_phi = phi i32 [ 1, %if_false_ ], [ %right_ext8, %or_right ]
+  %cond_9 = icmp ne i32 %or_phi, 0
+  br i1 %cond_9, label %if_true_10, label %if_false_11
+
+if_true_10:                                       ; preds = %or_merge
+  store i32 114, i32* @a, align 4
+  br label %if_next_12
+
+if_false_11:                                      ; preds = %or_merge
+  br label %if_next_12
+
+if_next_12:                                       ; preds = %if_false_11, %if_true_10
+  br label %if_next_
 }

@@ -3,29 +3,13 @@ const int b = 20;
 int x = 5, y = 10;
 
 void do_nothing() {}
-
-int main() {
-    int i = 0;
-    while (i < 10) {
-        if (i % 2 == 0) {
-            x = x + i;
-        }
-        else {
-            y = x * i;
-        }
-        i = i + 1;
-    }
-    do_nothing();
-    return !i;
-}
-
 int sum(int x, int y) {
     x = 10;
     y = 20;
     return x + y;
 }
 
-void test() {
+int test() {
     int result = sum(a, b);
     if (result > 10 && result < 15) {
         result = result - 10;
@@ -33,6 +17,10 @@ void test() {
     else if (result < 20) {
         result = result + 10;
     }
+    else {
+        result = result * 2;
+    }
+    return result;
 }
 
 int factorial(int n) {
@@ -53,3 +41,19 @@ void calculate() {
     }
     return;
 }
+int main() {
+    int i = 0;
+    while (i < 10) {
+        if (i % 2 == 0) {
+            x = x + i;
+        }
+        else {
+            y = x * i;
+        }
+        i = i + 1;
+    }
+    do_nothing();
+    calculate();
+    return test();
+}
+
