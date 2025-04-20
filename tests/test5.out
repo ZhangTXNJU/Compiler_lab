@@ -1,68 +1,133 @@
 ; ModuleID = 'module'
 source_filename = "module"
 
-@a = global i32 0
-
-define i32 @fib() {
-entry:
-  store i32 1, i32* @a, align 4
-  ret i32 1
-  ret i32 0
-}
-
 define i32 @main() {
 entry:
-  %a_val = load i32, i32* @a, align 4
-  %cmp_ = icmp sgt i32 %a_val, 0
+  %i = alloca i32, align 4
+  store i32 0, i32* %i, align 4
+  %j = alloca i32, align 4
+  %sum = alloca i32, align 4
+  store i32 0, i32* %sum, align 4
+  br label %whileCond
+
+whileCond:                                        ; preds = %whileNext4, %entry
+  %i_val = load i32, i32* %i, align 4
+  %cmp_ = icmp slt i32 %i_val, 3
   %cond_ = zext i1 %cmp_ to i32
-  %left_cond = icmp ne i32 %cond_, 0
-  br i1 %left_cond, label %and_right, label %and_merge
+  %cond_1 = icmp ne i32 %cond_, 0
+  br i1 %cond_1, label %whileBody, label %whileNext
 
-and_right:                                        ; preds = %entry
-  %call_ = call i32 @fib()
-  %right_cond = icmp ne i32 %call_, 0
-  %right_ext = zext i1 %right_cond to i32
-  br label %and_merge
+whileBody:                                        ; preds = %whileCond
+  store i32 0, i32* %j, align 4
+  br label %whileCond2
 
-and_merge:                                        ; preds = %and_right, %entry
-  %and_phi = phi i32 [ 0, %entry ], [ %right_ext, %and_right ]
-  %cond_1 = icmp ne i32 %and_phi, 0
-  br i1 %cond_1, label %if_true_, label %if_false_
-
-if_true_:                                         ; preds = %and_merge
-  ret i32 211
-  br label %if_next_
-
-if_false_:                                        ; preds = %and_merge
-  %a_val2 = load i32, i32* @a, align 4
-  %cmp_3 = icmp eq i32 %a_val2, 0
-  %cond_4 = zext i1 %cmp_3 to i32
-  %left_cond5 = icmp ne i32 %cond_4, 0
-  br i1 %left_cond5, label %or_merge, label %or_right
-
-if_next_:                                         ; preds = %if_next_12, %if_true_
-  %a_val13 = load i32, i32* @a, align 4
-  ret i32 %a_val13
+whileNext:                                        ; preds = %whileCond
+  %sum_val45 = load i32, i32* %sum, align 4
+  ret i32 %sum_val45
   ret i32 0
 
-or_right:                                         ; preds = %if_false_
-  %call_6 = call i32 @fib()
-  %right_cond7 = icmp ne i32 %call_6, 0
-  %right_ext8 = zext i1 %right_cond7 to i32
+whileCond2:                                       ; preds = %if_next_34, %if_true_32, %whileBody
+  %j_val = load i32, i32* %j, align 4
+  %cmp_5 = icmp slt i32 %j_val, 4
+  %cond_6 = zext i1 %cmp_5 to i32
+  %cond_7 = icmp ne i32 %cond_6, 0
+  br i1 %cond_7, label %whileBody3, label %whileNext4
+
+whileBody3:                                       ; preds = %whileCond2
+  %i_val8 = load i32, i32* %i, align 4
+  %cmp_9 = icmp eq i32 %i_val8, 1
+  %cond_10 = zext i1 %cmp_9 to i32
+  %and_left_cond = icmp ne i32 %cond_10, 0
+  br i1 %and_left_cond, label %and_right, label %and_left_false
+
+whileNext4:                                       ; preds = %if_true_, %whileCond2
+  %i_val43 = load i32, i32* %i, align 4
+  %tmp_44 = add i32 %i_val43, 1
+  store i32 %tmp_44, i32* %i, align 4
+  br label %whileCond
+
+or_left_true:                                     ; preds = %and_merge
   br label %or_merge
 
-or_merge:                                         ; preds = %or_right, %if_false_
-  %or_phi = phi i32 [ 1, %if_false_ ], [ %right_ext8, %or_right ]
-  %cond_9 = icmp ne i32 %or_phi, 0
-  br i1 %cond_9, label %if_true_10, label %if_false_11
+or_right:                                         ; preds = %and_merge
+  %j_val14 = load i32, i32* %j, align 4
+  %cmp_15 = icmp sgt i32 %j_val14, 3
+  %cond_16 = zext i1 %cmp_15 to i32
+  %or_right_cond = icmp ne i32 %cond_16, 0
+  %or_right_cond_ext = zext i1 %or_right_cond to i32
+  br label %or_merge
 
-if_true_10:                                       ; preds = %or_merge
-  store i32 114, i32* @a, align 4
-  br label %if_next_12
+or_merge:                                         ; preds = %or_right, %or_left_true
+  %or_phi = phi i32 [ 1, %or_left_true ], [ %or_right_cond_ext, %or_right ]
+  %cond_17 = icmp ne i32 %or_phi, 0
+  br i1 %cond_17, label %if_true_, label %if_false_
 
-if_false_11:                                      ; preds = %or_merge
-  br label %if_next_12
+and_left_false:                                   ; preds = %whileBody3
+  br label %and_merge
 
-if_next_12:                                       ; preds = %if_false_11, %if_true_10
+and_right:                                        ; preds = %whileBody3
+  %j_val11 = load i32, i32* %j, align 4
+  %cmp_12 = icmp eq i32 %j_val11, 2
+  %cond_13 = zext i1 %cmp_12 to i32
+  %and_right_cond = icmp ne i32 %cond_13, 0
+  %and_right_cond_ext = zext i1 %and_right_cond to i32
+  br label %and_merge
+
+and_merge:                                        ; preds = %and_right, %and_left_false
+  %and_phi = phi i32 [ 0, %and_left_false ], [ %and_right_cond_ext, %and_right ]
+  %or_left_cond = icmp ne i32 %and_phi, 0
+  br i1 %or_left_cond, label %or_left_true, label %or_right
+
+if_true_:                                         ; preds = %or_merge
+  br label %whileNext4
   br label %if_next_
+
+if_false_:                                        ; preds = %or_merge
+  br label %if_next_
+
+if_next_:                                         ; preds = %if_false_, %if_true_
+  %i_val21 = load i32, i32* %i, align 4
+  %cmp_22 = icmp eq i32 %i_val21, 0
+  %cond_23 = zext i1 %cmp_22 to i32
+  %or_left_cond24 = icmp ne i32 %cond_23, 0
+  br i1 %or_left_cond24, label %or_left_true18, label %or_right19
+
+or_left_true18:                                   ; preds = %if_next_
+  br label %or_merge20
+
+or_right19:                                       ; preds = %if_next_
+  %j_val25 = load i32, i32* %j, align 4
+  %tmp_ = mul i32 %j_val25, 2
+  %cmp_26 = icmp eq i32 %tmp_, 2
+  %cond_27 = zext i1 %cmp_26 to i32
+  %or_right_cond28 = icmp ne i32 %cond_27, 0
+  %or_right_cond_ext29 = zext i1 %or_right_cond28 to i32
+  br label %or_merge20
+
+or_merge20:                                       ; preds = %or_right19, %or_left_true18
+  %or_phi30 = phi i32 [ 1, %or_left_true18 ], [ %or_right_cond_ext29, %or_right19 ]
+  %cond_31 = icmp ne i32 %or_phi30, 0
+  br i1 %cond_31, label %if_true_32, label %if_false_33
+
+if_true_32:                                       ; preds = %or_merge20
+  %j_val35 = load i32, i32* %j, align 4
+  %tmp_36 = add i32 %j_val35, 1
+  store i32 %tmp_36, i32* %j, align 4
+  br label %whileCond2
+  br label %if_next_34
+
+if_false_33:                                      ; preds = %or_merge20
+  br label %if_next_34
+
+if_next_34:                                       ; preds = %if_false_33, %if_true_32
+  %sum_val = load i32, i32* %sum, align 4
+  %i_val37 = load i32, i32* %i, align 4
+  %j_val38 = load i32, i32* %j, align 4
+  %tmp_39 = mul i32 %i_val37, %j_val38
+  %tmp_40 = add i32 %sum_val, %tmp_39
+  store i32 %tmp_40, i32* %sum, align 4
+  %j_val41 = load i32, i32* %j, align 4
+  %tmp_42 = add i32 %j_val41, 1
+  store i32 %tmp_42, i32* %j, align 4
+  br label %whileCond2
 }

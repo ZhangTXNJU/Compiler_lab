@@ -213,6 +213,7 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         builder.deallocate();
         mod.deallocate();
         context.deallocate();
+
     }
 
     @Override
@@ -320,14 +321,7 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
 
         Function currentFunction = functionOpt.unwrap();
 
-        if (ctx.RETURN() != null) {
-            if (ctx.exp() != null) {
-                Value returnValue = visit(ctx.exp());
-                builder.buildReturn(Option.of(returnValue));
-            } else {
-                builder.buildReturn(Option.empty());
-            }
-        } else if (ctx.WHILE() != null) {
+        if (ctx.WHILE() != null) {
             BasicBlock condBlock = context.newBasicBlock("whileCond");
             BasicBlock loopBody = context.newBasicBlock("whileBody");
             BasicBlock afterLoop = context.newBasicBlock("whileNext");
@@ -383,13 +377,14 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
 
             builder.buildConditionalBranch(finalCond, thenBlock, elseBlock);
 
+            // 处理then分支
             builder.positionAfter(thenBlock);
             visit(ctx.stmt(0));
-            // 如果没有显式的return语句，才添加跳转
             if (!hasTerminator(builder.getInsertionBlock())) {
                 builder.buildBranch(mergeBlock);
             }
 
+            // 处理else分支
             builder.positionAfter(elseBlock);
             if (ctx.stmt(1) != null) {
                 visit(ctx.stmt(1));
@@ -399,18 +394,30 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             }
 
             builder.positionAfter(mergeBlock);
-
-
         } else if (ctx.BREAK() != null) {
             if (loopStack.isEmpty()) {
                 throw new RuntimeException("Break statement outside loop");
             }
             builder.buildBranch(loopStack.peek().afterBlock);
+            return null;
+
         } else if (ctx.CONTINUE() != null) {
             if (loopStack.isEmpty()) {
                 throw new RuntimeException("Continue statement outside loop");
             }
             builder.buildBranch(loopStack.peek().condBlock);
+
+            return null;
+
+        } else if (ctx.RETURN() != null) {
+            if (ctx.exp() != null) {
+                Value returnValue = visit(ctx.exp());
+                builder.buildReturn(Option.of(returnValue));
+            } else {
+                builder.buildReturn(Option.empty());
+            }
+
+            return null;
         } else if (ctx.block() != null) {
             return visit(ctx.block());
         } else if (ctx.lVal() != null) {
@@ -486,50 +493,15 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         }
 
         // 先判断是否为AND/OR，实现短路机制
-        if (ctx.AND() != null) {
-            BasicBlock rightBlock = context.newBasicBlock("and_right");
-            BasicBlock mergeBlock = context.newBasicBlock("and_merge");
-            BasicBlock currentBlock = builder.getInsertionBlock().unwrap();
-
-            Function currentFunction = currentBlock.getFunction().unwrap();
-            currentFunction.addBasicBlock(rightBlock);
-            currentFunction.addBasicBlock(mergeBlock);
-
-            Value leftVal = visit(ctx.cond(0));
-            Value leftCond = builder.buildIntCompare(
-                    IntPredicate.NotEqual,
-                    leftVal,
-                    i32.getConstant(0, false),
-                    Option.of("left_cond")
-            );
-
-            builder.buildConditionalBranch(leftCond, rightBlock, mergeBlock);
-
-            builder.positionAfter(rightBlock);
-            Value rightVal = visit(ctx.cond(1));
-            Value rightCond = builder.buildIntCompare(
-                    IntPredicate.NotEqual,
-                    rightVal,
-                    i32.getConstant(0, false),
-                    Option.of("right_cond")
-            );
-            Value rightExtended = builder.buildZeroExt(rightCond, i32, Option.of("right_ext"));
-            builder.buildBranch(mergeBlock);
-
-            builder.positionAfter(mergeBlock);
-            PhiInstruction phi = builder.buildPhi(i32, Option.of("and_phi"));
-            phi.addIncoming(
-                    kotlin.TuplesKt.to(currentBlock, i32.getConstant(0, false)),
-                    kotlin.TuplesKt.to(rightBlock, rightExtended)
-            );
-            return phi;
-
-        } else if (ctx.OR() != null) {
+        // 在 visitCond 方法中处理逻辑 OR (||)
+        if (ctx.OR() != null) {
+            BasicBlock leftTrueBlock = context.newBasicBlock("or_left_true");
             BasicBlock rightBlock = context.newBasicBlock("or_right");
             BasicBlock mergeBlock = context.newBasicBlock("or_merge");
-            BasicBlock currentBlock = builder.getInsertionBlock().unwrap();
 
+            BasicBlock currentBlock = builder.getInsertionBlock().unwrap();
             Function currentFunction = currentBlock.getFunction().unwrap();
+            currentFunction.addBasicBlock(leftTrueBlock);
             currentFunction.addBasicBlock(rightBlock);
             currentFunction.addBasicBlock(mergeBlock);
 
@@ -538,28 +510,82 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                     IntPredicate.NotEqual,
                     leftVal,
                     i32.getConstant(0, false),
-                    Option.of("left_cond")
+                    Option.of("or_left_cond")
             );
 
-            builder.buildConditionalBranch(leftCond, mergeBlock, rightBlock);
+            builder.buildConditionalBranch(leftCond, leftTrueBlock, rightBlock);
 
+            // 处理左为真的短路分支（直接返回 1）
+            builder.positionAfter(leftTrueBlock);
+            builder.buildBranch(mergeBlock);
+
+            // 处理右操作数（左为假时）
             builder.positionAfter(rightBlock);
             Value rightVal = visit(ctx.cond(1));
             Value rightCond = builder.buildIntCompare(
                     IntPredicate.NotEqual,
                     rightVal,
                     i32.getConstant(0, false),
-                    Option.of("right_cond")
+                    Option.of("or_right_cond")
             );
-            Value rightExtended = builder.buildZeroExt(rightCond, i32, Option.of("right_ext"));
+            // 关键修复：将 i1 扩展为 i32
+            Value rightCondI32 = builder.buildZeroExt(rightCond, i32, Option.of("or_right_cond_ext"));
             builder.buildBranch(mergeBlock);
 
+            // 创建 PHI 节点，确保类型一致
             builder.positionAfter(mergeBlock);
             PhiInstruction phi = builder.buildPhi(i32, Option.of("or_phi"));
-            phi.addIncoming(
-                    kotlin.TuplesKt.to(currentBlock, i32.getConstant(1, false)),
-                    kotlin.TuplesKt.to(rightBlock, rightExtended)
+            phi.addIncoming(kotlin.TuplesKt.to(leftTrueBlock, i32.getConstant(1, false)));
+            phi.addIncoming(kotlin.TuplesKt.to(rightBlock, rightCondI32)); // 使用扩展后的 i32
+            return phi;
+        }
+
+// 处理逻辑 AND (&&) 类似，确保前驱为左为假时的直接块和右操作数块
+        else if (ctx.AND() != null) {
+            BasicBlock leftFalseBlock = context.newBasicBlock("and_left_false");
+            BasicBlock rightBlock = context.newBasicBlock("and_right");
+            BasicBlock mergeBlock = context.newBasicBlock("and_merge");
+
+            BasicBlock currentBlock = builder.getInsertionBlock().unwrap();
+            Function currentFunction = currentBlock.getFunction().unwrap();
+            currentFunction.addBasicBlock(leftFalseBlock);
+            currentFunction.addBasicBlock(rightBlock);
+            currentFunction.addBasicBlock(mergeBlock);
+
+            Value leftVal = visit(ctx.cond(0));
+            Value leftCond = builder.buildIntCompare(
+                    IntPredicate.NotEqual,
+                    leftVal,
+                    i32.getConstant(0, false),
+                    Option.of("and_left_cond")
             );
+
+            // 左操作数为假时直接跳转到合并块（短路），为真时执行右操作数
+            builder.buildConditionalBranch(leftCond, rightBlock, leftFalseBlock);
+
+            // 处理短路情况（左为假）：直接返回 0
+            builder.positionAfter(leftFalseBlock);
+            builder.buildBranch(mergeBlock);
+
+            // 处理右操作数（左为真）
+            builder.positionAfter(rightBlock);
+            Value rightVal = visit(ctx.cond(1));
+            Value rightCond = builder.buildIntCompare(
+                    IntPredicate.NotEqual,
+                    rightVal,
+                    i32.getConstant(0, false),
+                    Option.of("and_right_cond")
+            );
+            // 新增：将 i1 类型的 rightCond 扩展为 i32 类型
+            Value rightCondI32 = builder.buildZeroExt(rightCond, i32, Option.of("and_right_cond_ext"));
+            builder.buildBranch(mergeBlock);
+
+            // 在合并块中创建 PHI 节点，前驱为 leftFalseBlock 和 rightBlock
+            builder.positionAfter(mergeBlock);
+            PhiInstruction phi = builder.buildPhi(i32, Option.of("and_phi"));
+            phi.addIncoming(kotlin.TuplesKt.to(leftFalseBlock, i32.getConstant(0, false)));
+            // 使用扩展后的 i32 类型的 rightCondI32
+            phi.addIncoming(kotlin.TuplesKt.to(rightBlock, rightCondI32));
             return phi;
         }
 

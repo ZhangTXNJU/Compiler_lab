@@ -54,6 +54,6 @@ int main() {
     }
     do_nothing();
     calculate();
-    return test();
+    return test() + factorial(5);
 }
 
