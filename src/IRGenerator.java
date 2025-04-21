@@ -358,6 +358,7 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             loopStack.pop();
 
         } else if (ctx.IF() != null) {
+            // 处理 if 语句
             Value condition = visit(ctx.cond());
             Value condAsInt = builder.buildZeroExt(condition, i32, Option.of("cond_"));
             Value finalCond = builder.buildIntCompare(
@@ -368,31 +369,36 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             );
 
             BasicBlock thenBlock = context.newBasicBlock("if_true_");
-            BasicBlock elseBlock = context.newBasicBlock("if_false_");
             BasicBlock mergeBlock = context.newBasicBlock("if_next_");
-
             currentFunction.addBasicBlock(thenBlock);
-            currentFunction.addBasicBlock(elseBlock);
             currentFunction.addBasicBlock(mergeBlock);
 
-            builder.buildConditionalBranch(finalCond, thenBlock, elseBlock);
+            BasicBlock elseBlock = null;
+            if (ctx.stmt(1) != null) {
+                elseBlock = context.newBasicBlock("if_false_");
+                currentFunction.addBasicBlock(elseBlock);
+                builder.buildConditionalBranch(finalCond, thenBlock, elseBlock);
+            } else {
+                builder.buildConditionalBranch(finalCond, thenBlock, mergeBlock);
+            }
 
-            // 处理then分支
+            // 处理 then 分支
             builder.positionAfter(thenBlock);
             visit(ctx.stmt(0));
             if (!hasTerminator(builder.getInsertionBlock())) {
                 builder.buildBranch(mergeBlock);
             }
 
-            // 处理else分支
-            builder.positionAfter(elseBlock);
+            // 处理 else 或 else if 分支
             if (ctx.stmt(1) != null) {
+                builder.positionAfter(elseBlock);
                 visit(ctx.stmt(1));
-            }
-            if (!hasTerminator(builder.getInsertionBlock())) {
-                builder.buildBranch(mergeBlock);
+                if (!hasTerminator(builder.getInsertionBlock())) {
+                    builder.buildBranch(mergeBlock);
+                }
             }
 
+            // 合并块
             builder.positionAfter(mergeBlock);
         } else if (ctx.BREAK() != null) {
             if (loopStack.isEmpty()) {

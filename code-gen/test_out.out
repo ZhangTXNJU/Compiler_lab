@@ -1,0 +1,43 @@
+; ModuleID = 'module'
+source_filename = "module"
+
+define i32 @main() {
+entry:
+  %a = alloca i32, align 4
+  store i32 10, i32* %a, align 4
+  %a_val = load i32, i32* %a, align 4
+  %cmp_ = icmp slt i32 %a_val, 0
+  %cond_ = zext i1 %cmp_ to i32
+  %cond_1 = icmp ne i32 %cond_, 0
+  br i1 %cond_1, label %if_true_, label %if_false_
+
+if_true_:                                         ; preds = %entry
+  %a_val2 = load i32, i32* %a, align 4
+  %tmp_ = mul i32 %a_val2, 3
+  %tmp_3 = add i32 %tmp_, 1
+  store i32 %tmp_3, i32* %a, align 4
+  br label %if_next_
+
+if_next_:                                         ; preds = %if_next_9, %if_true_
+  ret i32 0
+
+if_false_:                                        ; preds = %entry
+  %a_val4 = load i32, i32* %a, align 4
+  %cmp_5 = icmp sgt i32 %a_val4, 0
+  %cond_6 = zext i1 %cmp_5 to i32
+  %cond_7 = icmp ne i32 %cond_6, 0
+  br i1 %cond_7, label %if_true_8, label %if_false_10
+
+if_true_8:                                        ; preds = %if_false_
+  ret i32 666
+  br label %if_next_9
+
+if_next_9:                                        ; preds = %if_false_10, %if_true_8
+  br label %if_next_
+
+if_false_10:                                      ; preds = %if_false_
+  %a_val11 = load i32, i32* %a, align 4
+  %tmp_12 = add i32 %a_val11, 1
+  ret i32 %tmp_12
+  br label %if_next_9
+}
