@@ -4,11 +4,6 @@ import org.llvm4j.llvm4j.*;
 import org.llvm4j.llvm4j.Module;
 import org.llvm4j.optional.Option;
 import org.llvm4j.optional.Result;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.List;
-import java.util.ArrayList;
-
 
 import java.io.File;
 import java.util.HashMap;
@@ -21,42 +16,6 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
     private final Module mod;
     private final IntegerType i32;
     private final File outputFile;
-    private final Map<BasicBlock, BasicBlock> parentBlocks = new HashMap<>();
-    private final Map<BasicBlock, List<BasicBlock>> predecessorsMap = new HashMap<>();
-
-    // 记录前驱关系
-    private void addPredecessor(BasicBlock target, BasicBlock predecessor) {
-        predecessorsMap.computeIfAbsent(target, k -> new ArrayList<>()).add(predecessor);
-    }
-
-    private List<BasicBlock> getPredecessors(BasicBlock block) {
-        return predecessorsMap.getOrDefault(block, new ArrayList<>());
-    }
-
-    // 在创建跳转指令时记录前驱关系
-    private void buildConditionalBranch(Value condition, BasicBlock trueBlock, BasicBlock falseBlock) {
-        BasicBlock currentBlock = builder.getInsertionBlock().unwrap();
-        builder.buildConditionalBranch(condition, trueBlock, falseBlock);
-        addPredecessor(trueBlock, currentBlock);
-        addPredecessor(falseBlock, currentBlock);
-    }
-
-    private void buildBranch(BasicBlock targetBlock) {
-        BasicBlock currentBlock = builder.getInsertionBlock().unwrap();
-        builder.buildBranch(targetBlock);
-        addPredecessor(targetBlock, currentBlock);
-    }
-    // 记录父子关系
-    private void registerBlock(BasicBlock child, BasicBlock parent) {
-        parentBlocks.put(child, parent);
-    }
-
-    // 获取父基本块
-    private BasicBlock getParentBlock(BasicBlock block) {
-        return parentBlocks.get(block);
-    }
-
-
 
     private final Map<String, Value> globalVars = new HashMap<>();
     //private final Map<String, Value> localVars = new HashMap<>();
@@ -522,7 +481,6 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         return false;
     }
 
-
     @Override
     public Value visitCond(SysYParser.CondContext ctx) {
         printDebugInfo(ctx);
@@ -549,12 +507,6 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
 
             BasicBlock currentBlock = builder.getInsertionBlock().unwrap();
             Function currentFunction = currentBlock.getFunction().unwrap();
-
-            // 注册父子关系
-            registerBlock(leftTrueBlock, currentBlock);
-            registerBlock(rightBlock, currentBlock);
-            registerBlock(mergeBlock, currentBlock);
-
             currentFunction.addBasicBlock(leftTrueBlock);
             currentFunction.addBasicBlock(rightBlock);
             currentFunction.addBasicBlock(mergeBlock);
@@ -569,9 +521,11 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
 
             builder.buildConditionalBranch(leftCond, leftTrueBlock, rightBlock);
 
+            // 处理左为真的短路分支（直接返回 1）
             builder.positionAfter(leftTrueBlock);
             builder.buildBranch(mergeBlock);
 
+            // 处理右操作数（左为假时）
             builder.positionAfter(rightBlock);
             Value rightVal = visit(ctx.cond(1));
             Value rightCond = builder.buildIntCompare(
@@ -580,35 +534,31 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                     i32.getConstant(0, false),
                     Option.of("or_right_cond")
             );
+            // 关键修复：将 i1 扩展为 i32
             Value rightCondI32 = builder.buildZeroExt(rightCond, i32, Option.of("or_right_cond_ext"));
             builder.buildBranch(mergeBlock);
 
+            // 创建 PHI 节点，确保类型一致
             builder.positionAfter(mergeBlock);
             PhiInstruction phi = builder.buildPhi(i32, Option.of("or_phi"));
+            phi.addIncoming(kotlin.TuplesKt.to(leftTrueBlock, i32.getConstant(1, false)));
 
-            // 遍历 mergeBlock 的所有前驱
-            for (BasicBlock pred : getPredecessors(mergeBlock)) {
-                if (pred.equals(leftTrueBlock)) {
-                    phi.addIncoming(kotlin.TuplesKt.to(pred, i32.getConstant(1, false)));
-                } else {
-                    phi.addIncoming(kotlin.TuplesKt.to(pred, rightCondI32));
-                }
-            }
+            // 确保 rightCondI32 正确生成且依赖关系合理
+            // 这里可以添加一些检查逻辑，例如检查 rightBlock 是否正确构建和使用
+            phi.addIncoming(kotlin.TuplesKt.to(rightBlock, rightCondI32));
+
 
             return phi;
-        } else if (ctx.AND() != null) {
+        }
+
+        // 处理逻辑 AND (&&) 类似，确保前驱为左为假时的直接块和右操作数块
+        else if (ctx.AND() != null) {
             BasicBlock leftFalseBlock = context.newBasicBlock("and_left_false");
             BasicBlock rightBlock = context.newBasicBlock("and_right");
             BasicBlock mergeBlock = context.newBasicBlock("and_merge");
 
             BasicBlock currentBlock = builder.getInsertionBlock().unwrap();
             Function currentFunction = currentBlock.getFunction().unwrap();
-
-            // 注册父子关系
-            registerBlock(leftFalseBlock, currentBlock);
-            registerBlock(rightBlock, currentBlock);
-            registerBlock(mergeBlock, currentBlock);
-
             currentFunction.addBasicBlock(leftFalseBlock);
             currentFunction.addBasicBlock(rightBlock);
             currentFunction.addBasicBlock(mergeBlock);
@@ -621,11 +571,14 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                     Option.of("and_left_cond")
             );
 
+            // 左操作数为假时直接跳转到合并块（短路），为真时执行右操作数
             builder.buildConditionalBranch(leftCond, rightBlock, leftFalseBlock);
 
+            // 处理短路情况（左为假）：直接返回 0
             builder.positionAfter(leftFalseBlock);
             builder.buildBranch(mergeBlock);
 
+            // 处理右操作数（左为真）
             builder.positionAfter(rightBlock);
             Value rightVal = visit(ctx.cond(1));
             Value rightCond = builder.buildIntCompare(
@@ -634,20 +587,16 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                     i32.getConstant(0, false),
                     Option.of("and_right_cond")
             );
+            // 新增：将 i1 类型的 rightCond 扩展为 i32 类型
             Value rightCondI32 = builder.buildZeroExt(rightCond, i32, Option.of("and_right_cond_ext"));
             builder.buildBranch(mergeBlock);
 
+            // 在合并块中创建 PHI 节点，前驱为 leftFalseBlock 和 rightBlock
             builder.positionAfter(mergeBlock);
             PhiInstruction phi = builder.buildPhi(i32, Option.of("and_phi"));
+            phi.addIncoming(kotlin.TuplesKt.to(leftFalseBlock, i32.getConstant(0, false)));
+            phi.addIncoming(kotlin.TuplesKt.to(rightBlock, rightCondI32));
 
-            // 遍历 mergeBlock 的所有前驱
-            for (BasicBlock pred : getPredecessors(mergeBlock)) {
-                if (pred.equals(leftFalseBlock)) {
-                    phi.addIncoming(kotlin.TuplesKt.to(pred, i32.getConstant(0, false)));
-                } else {
-                    phi.addIncoming(kotlin.TuplesKt.to(pred, rightCondI32));
-                }
-            }
 
             return phi;
         }
