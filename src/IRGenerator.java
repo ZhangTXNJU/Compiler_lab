@@ -539,11 +539,18 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             builder.buildBranch(mergeBlock);
 
             // 创建 PHI 节点，确保类型一致
+            // 合并块中设置结果
             builder.positionAfter(mergeBlock);
-            PhiInstruction phi = builder.buildPhi(i32, Option.of("or_phi"));
-            phi.addIncoming(kotlin.TuplesKt.to(leftTrueBlock, i32.getConstant(1, false)));
-            phi.addIncoming(kotlin.TuplesKt.to(rightBlock, rightCondI32)); // 使用扩展后的 i32
-            return phi;
+            Value result = builder.buildAlloca(i32, Option.of("or_result"));
+
+// 判断来源块
+            if (builder.getInsertionBlock().unwrap() == leftTrueBlock) {
+                builder.buildStore(result, i32.getConstant(1, false));
+            } else {
+                builder.buildStore(result, rightCondI32);
+            }
+
+            return builder.buildLoad(result, Option.of("or_final"));
         }
 
 // 处理逻辑 AND (&&) 类似，确保前驱为左为假时的直接块和右操作数块
@@ -586,13 +593,19 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             Value rightCondI32 = builder.buildZeroExt(rightCond, i32, Option.of("and_right_cond_ext"));
             builder.buildBranch(mergeBlock);
 
-            // 在合并块中创建 PHI 节点，前驱为 leftFalseBlock 和 rightBlock
+
+            // 合并块中设置结果
             builder.positionAfter(mergeBlock);
-            PhiInstruction phi = builder.buildPhi(i32, Option.of("and_phi"));
-            phi.addIncoming(kotlin.TuplesKt.to(leftFalseBlock, i32.getConstant(0, false)));
-            // 使用扩展后的 i32 类型的 rightCondI32
-            phi.addIncoming(kotlin.TuplesKt.to(rightBlock, rightCondI32));
-            return phi;
+            Value result = builder.buildAlloca(i32, Option.of("and_result"));
+
+            // 判断来源块
+            if (builder.getInsertionBlock().unwrap() == leftFalseBlock) {
+                builder.buildStore(result, i32.getConstant(0, false));
+            } else {
+                builder.buildStore(result, rightCondI32);
+            }
+
+            return builder.buildLoad(result, Option.of("and_final"));
         }
 
         // 对于其他条件运算符，正常处理两个操作数
