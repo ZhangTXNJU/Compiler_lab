@@ -512,10 +512,18 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             currentFunction.addBasicBlock(rightBlock);
             currentFunction.addBasicBlock(mergeBlock);
 
-            // 初始化 orVal 为 i32 1
-            Value orVal = i32.getConstant(1, false);
+            // 在 entry 块中分配 orVal 的内存
+            //BasicBlock entryBlock = currentFunction.getEntryBlock().unwrap();
+            //builder.positionAfter(entryBlock);
+//            BasicBlock entryBlock = currentFunction.getBasicBlocks()[0];
+//            builder.positionAfter(entryBlock);
+            Value orValPtr = builder.buildAlloca(i32, Option.of("or_val"));
+
+            // 初始化 orVal 为 1
+            builder.buildStore( orValPtr,i32.getConstant(1, false));
 
             // 访问左操作数
+            //builder.positionAfter(currentBlock);
             Value leftVal = visit(ctx.cond(0));
             Value leftCond = builder.buildIntCompare(
                     IntPredicate.NotEqual,
@@ -541,14 +549,15 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                     Option.of("or_right_cond")
             );
             // 将右操作数的值赋给 orVal
-            orVal = builder.buildZeroExt(rightCond, i32, Option.of("or_right_cond_ext"));
+            Value rightCondExt = builder.buildZeroExt(rightCond, i32, Option.of("or_right_cond_ext"));
+            builder.buildStore(orValPtr,rightCondExt);
             builder.buildBranch(mergeBlock);
 
             // 合并块
             builder.positionAfter(mergeBlock);
+            Value orVal = builder.buildLoad(orValPtr, Option.of("or_val"));
             return orVal;
         }
-
         // 处理逻辑 AND (&&) 类似，确保前驱为左为假时的直接块和右操作数块
         else if (ctx.AND() != null) {
             // 创建基本块
@@ -562,10 +571,18 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             currentFunction.addBasicBlock(rightBlock);
             currentFunction.addBasicBlock(mergeBlock);
 
-            // 初始化 andVal 为 i32 0
-            Value andVal = i32.getConstant(0, false);
+            // 在 entry 块中分配 andVal 的内存
+            //BasicBlock entryBlock = currentFunction.getEntryBlock().unwrap();
+           // builder.positionAfter(entryBlock);
+//            BasicBlock entryBlock = currentFunction.getBasicBlocks()[0];
+//            builder.positionAfter(entryBlock);
+            Value andValPtr = builder.buildAlloca(i32, Option.of("and_val"));
+
+            // 初始化 andVal 为 0
+            builder.buildStore(andValPtr,i32.getConstant(0, false));
 
             // 访问左操作数
+            //builder.positionAfter(currentBlock);
             Value leftVal = visit(ctx.cond(0));
             Value leftCond = builder.buildIntCompare(
                     IntPredicate.NotEqual,
@@ -591,11 +608,13 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                     Option.of("and_right_cond")
             );
             // 将右操作数的值赋给 andVal
-            andVal = builder.buildZeroExt(rightCond, i32, Option.of("and_right_cond_ext"));
+            Value rightCondExt = builder.buildZeroExt(rightCond, i32, Option.of("and_right_cond_ext"));
+            builder.buildStore(andValPtr,rightCondExt );
             builder.buildBranch(mergeBlock);
 
             // 合并块
             builder.positionAfter(mergeBlock);
+            Value andVal = builder.buildLoad(andValPtr, Option.of("and_val"));
             return andVal;
         }
 
