@@ -501,6 +501,7 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         // 先判断是否为AND/OR，实现短路机制
         // 在 visitCond 方法中处理逻辑 OR (||)
         if (ctx.OR() != null) {
+            // 创建基本块
             BasicBlock leftTrueBlock = context.newBasicBlock("or_left_true");
             BasicBlock rightBlock = context.newBasicBlock("or_right");
             BasicBlock mergeBlock = context.newBasicBlock("or_merge");
@@ -511,6 +512,10 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             currentFunction.addBasicBlock(rightBlock);
             currentFunction.addBasicBlock(mergeBlock);
 
+            // 初始化 orVal 为 i32 1
+            Value orVal = i32.getConstant(1, false);
+
+            // 访问左操作数
             Value leftVal = visit(ctx.cond(0));
             Value leftCond = builder.buildIntCompare(
                     IntPredicate.NotEqual,
@@ -519,13 +524,14 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                     Option.of("or_left_cond")
             );
 
+            // 如果左操作数为真，跳转到 leftTrueBlock
             builder.buildConditionalBranch(leftCond, leftTrueBlock, rightBlock);
 
-            // 处理左为真的短路分支（直接返回 1）
+            // 左操作数为真时，直接跳转到 mergeBlock
             builder.positionAfter(leftTrueBlock);
             builder.buildBranch(mergeBlock);
 
-            // 处理右操作数（左为假时）
+            // 访问右操作数
             builder.positionAfter(rightBlock);
             Value rightVal = visit(ctx.cond(1));
             Value rightCond = builder.buildIntCompare(
@@ -534,25 +540,18 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                     i32.getConstant(0, false),
                     Option.of("or_right_cond")
             );
-            // 关键修复：将 i1 扩展为 i32
-            Value rightCondI32 = builder.buildZeroExt(rightCond, i32, Option.of("or_right_cond_ext"));
+            // 将右操作数的值赋给 orVal
+            orVal = builder.buildZeroExt(rightCond, i32, Option.of("or_right_cond_ext"));
             builder.buildBranch(mergeBlock);
 
-            // 创建 PHI 节点，确保类型一致
+            // 合并块
             builder.positionAfter(mergeBlock);
-            PhiInstruction phi = builder.buildPhi(i32, Option.of("or_phi"));
-            phi.addIncoming(kotlin.TuplesKt.to(leftTrueBlock, i32.getConstant(1, false)));
-
-            // 确保 rightCondI32 正确生成且依赖关系合理
-            // 这里可以添加一些检查逻辑，例如检查 rightBlock 是否正确构建和使用
-            phi.addIncoming(kotlin.TuplesKt.to(rightBlock, rightCondI32));
-
-
-            return phi;
+            return orVal;
         }
 
         // 处理逻辑 AND (&&) 类似，确保前驱为左为假时的直接块和右操作数块
         else if (ctx.AND() != null) {
+            // 创建基本块
             BasicBlock leftFalseBlock = context.newBasicBlock("and_left_false");
             BasicBlock rightBlock = context.newBasicBlock("and_right");
             BasicBlock mergeBlock = context.newBasicBlock("and_merge");
@@ -563,6 +562,10 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
             currentFunction.addBasicBlock(rightBlock);
             currentFunction.addBasicBlock(mergeBlock);
 
+            // 初始化 andVal 为 i32 0
+            Value andVal = i32.getConstant(0, false);
+
+            // 访问左操作数
             Value leftVal = visit(ctx.cond(0));
             Value leftCond = builder.buildIntCompare(
                     IntPredicate.NotEqual,
@@ -571,14 +574,14 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                     Option.of("and_left_cond")
             );
 
-            // 左操作数为假时直接跳转到合并块（短路），为真时执行右操作数
+            // 如果左操作数为假，跳转到 leftFalseBlock
             builder.buildConditionalBranch(leftCond, rightBlock, leftFalseBlock);
 
-            // 处理短路情况（左为假）：直接返回 0
+            // 左操作数为假时，直接跳转到 mergeBlock
             builder.positionAfter(leftFalseBlock);
             builder.buildBranch(mergeBlock);
 
-            // 处理右操作数（左为真）
+            // 访问右操作数
             builder.positionAfter(rightBlock);
             Value rightVal = visit(ctx.cond(1));
             Value rightCond = builder.buildIntCompare(
@@ -587,18 +590,13 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                     i32.getConstant(0, false),
                     Option.of("and_right_cond")
             );
-            // 新增：将 i1 类型的 rightCond 扩展为 i32 类型
-            Value rightCondI32 = builder.buildZeroExt(rightCond, i32, Option.of("and_right_cond_ext"));
+            // 将右操作数的值赋给 andVal
+            andVal = builder.buildZeroExt(rightCond, i32, Option.of("and_right_cond_ext"));
             builder.buildBranch(mergeBlock);
 
-            // 在合并块中创建 PHI 节点，前驱为 leftFalseBlock 和 rightBlock
+            // 合并块
             builder.positionAfter(mergeBlock);
-            PhiInstruction phi = builder.buildPhi(i32, Option.of("and_phi"));
-            phi.addIncoming(kotlin.TuplesKt.to(leftFalseBlock, i32.getConstant(0, false)));
-            phi.addIncoming(kotlin.TuplesKt.to(rightBlock, rightCondI32));
-
-
-            return phi;
+            return andVal;
         }
 
         // 对于其他条件运算符，正常处理两个操作数
