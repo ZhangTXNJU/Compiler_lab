@@ -1,7 +1,11 @@
 import org.antlr.v4.runtime.*;
 import org.antlr.v4.runtime.tree.*;
+import org.bytedeco.llvm.LLVM.LLVMModuleRef;
+import org.llvm4j.llvm4j.Module;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 
 class MyErrorListener extends BaseErrorListener {
     private boolean hasError = false;
@@ -20,12 +24,15 @@ class MyErrorListener extends BaseErrorListener {
 public class Main {
     public static void main(String[] args) throws IOException {
         // 检查命令行参数是否包含输入文件路径
-        if (args.length < 1) {
-            System.err.println("input path is required");
+        if (args.length < 2) {
+            System.err.println("Usage: java Main <input SysY file> <output ASM file>");
             return;
         }
-        // 获取输入文件路径
+
+        // 获取输入文件路径和输出文件路径
         String source = args[0];
+        String output = args[1];
+
         // 从文件读取字符流
         CharStream input = CharStreams.fromFileName(source);
         // 创建词法分析器
@@ -48,25 +55,25 @@ public class Main {
             System.err.println("Compilation failed due to syntax errors.");
             return;
         }
-//
-//        // 创建类型检查器实例
-//        TypeChecker typeChecker = new TypeChecker();
-//        // 对语法树进行类型检查
-//        typeChecker.visit(tree);
-//
-//        // 检查是否存在语义错误
-//        if (!typeChecker.hasErrors()) {
-//            System.err.println("No semantic errors in the program!");
+        Module mod = null;
+
+        // 使用 IRGenerator 生成 IR 并写入 output 文件
+        try (IRGenerator generator = new IRGenerator(output)) {
+            generator.visit(tree);
+            mod = generator.getMod();
+        }
+        System.out.println(mod.getAsString());
+
+
+         // 这里需要从前面的步骤中获取实际的Module对象
+//        var moduleRef = mod.getRef();
+//        try {
+//            IRToRISCVConverter converter = new IRToRISCVConverter(moduleRef, output);
+//            converter.convert();
+//        } catch (IOException e) {
+//            e.printStackTrace();
 //        }
 
-        // 在main方法中添加
-        // 修改main方法中的IRGenerator使用部分
-        try (IRGenerator generator = new IRGenerator(args[1])) {
-            generator.visit(tree);
-        }
 
-        // 如果没有语法和语义错误，进行代码格式化
-//        CodeFormatter formatter = new CodeFormatter();
-//        formatter.visit(tree);
     }
 }

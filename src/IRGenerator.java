@@ -793,4 +793,12 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         throw new RuntimeException("Unsupported expression type");
     }
 
+    public String generateIR(ParseTree tree) {
+        visit(tree);
+        return mod.getAsString();  // 返回 IR 字符串
+    }
+
+    public Module getMod() {
+        return mod;
+    }
 }
