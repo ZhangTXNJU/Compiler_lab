@@ -1,8 +1,29 @@
-; ModuleID = 'module'
-source_filename = "module"
-
-define i32 @main() {
+.text
+.globl main
+main:
+  addi sp, sp, -64
 entry:
-  ret i32 1
-  ret i32 0
-}
+whileCond:
+whileBody:
+whileNext:
+  mv a0, 
+whileCond3:
+whileBody4:
+  li t1, 1
+  sub t0, , t1
+whileNext5:
+  li t1, 1
+  add t2, , t1
+if_true_:
+if_next_:
+if_true_20:
+  li t1, 1
+  add t3, , t1
+if_next_21:
+  li t1, 1
+  add t4, , t1
+  li t1, 1
+  add t5, , t1
+  addi sp, sp, 64
+  li a7, 93
+  ecall

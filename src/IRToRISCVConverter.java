@@ -20,10 +20,19 @@ public class IRToRISCVConverter {
     }
 
     public void convert() throws IOException {
-        builder.startTextSection();
+
         processGlobals();
+        printDebugInfo(LLVMGetFirstGlobal(module));
+        LLVMValueRef func = LLVMGetFirstFunction(module);
+        System.out.println("first func name "+LLVMGetValueName(func).getString());
         processFunctions();
+        System.out.println(module);
+        printDebugInfo(LLVMGetFirstFunction(module));
         builder.close();
+    }
+
+    private void printDebugInfo(LLVMValueRef message) {
+        System.out.println("current message: " + message);
     }
 
     private void processGlobals() throws IOException {
@@ -40,8 +49,13 @@ public class IRToRISCVConverter {
     }
 
     private void processFunctions() throws IOException {
+        boolean needStartTextSection = true;
         for (LLVMValueRef func = LLVMGetFirstFunction(module); func != null; func = LLVMGetNextFunction(func)) {
-            if (LLVMGetValueName(func).equals("main")) {
+            if (LLVMGetValueName(func).getString().equals("main")) {
+                if(needStartTextSection){
+                    builder.startTextSection();
+                    needStartTextSection = false;
+                }
                 processMainFunction(func);
             }
         }
@@ -62,7 +76,7 @@ public class IRToRISCVConverter {
     }
 
     private void processBasicBlock(LLVMBasicBlockRef bb) throws IOException {
-        String bbName = String.valueOf(LLVMGetBasicBlockName(bb));
+        String bbName = String.valueOf(LLVMGetBasicBlockName(bb).getString());
         if (!bbName.isEmpty()) {
             builder.label(bbName);
         }

@@ -1,11 +1,19 @@
 import org.antlr.v4.runtime.*;
 import org.antlr.v4.runtime.tree.*;
 import org.bytedeco.llvm.LLVM.LLVMModuleRef;
+import org.bytedeco.llvm.LLVM.LLVMValueRef;
 import org.llvm4j.llvm4j.Module;
+import org.bytedeco.llvm.LLVM.LLVMBasicBlockRef;
+import org.bytedeco.llvm.LLVM.LLVMModuleRef;
+import org.bytedeco.llvm.LLVM.LLVMValueRef;
+
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+
+import static org.bytedeco.llvm.global.LLVM.LLVMGetFirstFunction;
+import static org.bytedeco.llvm.global.LLVM.LLVMGetFirstGlobal;
 
 class MyErrorListener extends BaseErrorListener {
     private boolean hasError = false;
@@ -55,25 +63,28 @@ public class Main {
             System.err.println("Compilation failed due to syntax errors.");
             return;
         }
-        Module mod = null;
+        LLVMModuleRef moduleRef;
 
         // 使用 IRGenerator 生成 IR 并写入 output 文件
-        try (IRGenerator generator = new IRGenerator(output)) {
-            generator.visit(tree);
-            mod = generator.getMod();
-        }
-        System.out.println(mod.getAsString());
+//        try (IRGenerator generator = new IRGenerator(output)) {
+//            //generator.visit(tree);
+//            moduleRef = generator.getMod(tree).getRef();
+//        }
+        IRGenerator generator = new IRGenerator(output);
+        moduleRef = generator.getMod(tree).getRef();
+
+        LLVMValueRef global = LLVMGetFirstGlobal(moduleRef);
+        LLVMValueRef func = LLVMGetFirstFunction(moduleRef);
 
 
          // 这里需要从前面的步骤中获取实际的Module对象
-//        var moduleRef = mod.getRef();
-//        try {
-//            IRToRISCVConverter converter = new IRToRISCVConverter(moduleRef, output);
-//            converter.convert();
-//        } catch (IOException e) {
-//            e.printStackTrace();
-//        }
-
+        //var moduleRef = mod.getRef();
+        try {
+            IRToRISCVConverter converter = new IRToRISCVConverter(moduleRef, output);
+            converter.convert();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
 
     }
 }

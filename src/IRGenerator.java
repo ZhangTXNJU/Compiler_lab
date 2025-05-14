@@ -1,14 +1,21 @@
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.tree.ParseTree;
+import org.bytedeco.llvm.LLVM.LLVMModuleRef;
 import org.llvm4j.llvm4j.*;
 import org.llvm4j.llvm4j.Module;
 import org.llvm4j.optional.Option;
 import org.llvm4j.optional.Result;
+import org.bytedeco.llvm.LLVM.LLVMBasicBlockRef;
+import org.bytedeco.llvm.LLVM.LLVMModuleRef;
+import org.bytedeco.llvm.LLVM.LLVMValueRef;
+
 
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Stack;
+
+import static org.bytedeco.llvm.global.LLVM.LLVMGetFirstGlobal;
 
 public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoCloseable {
     private final Context context;
@@ -213,7 +220,6 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         builder.deallocate();
         mod.deallocate();
         context.deallocate();
-
     }
 
     @Override
@@ -293,7 +299,7 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                 builder.buildReturn(Option.empty());  // 添加 ret void
             } else {
                 // 对于非void函数，如果没有return语句，添加一个默认返回值0
-                builder.buildReturn(Option.of(i32.getConstant(0, false)));
+               // builder.buildReturn(Option.of(i32.getConstant(0, false)));
             }
         }
 
@@ -798,7 +804,15 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         return mod.getAsString();  // 返回 IR 字符串
     }
 
-    public Module getMod() {
+    public Module getMod(ParseTree tree) {
+        visit(tree);
+        if (mod == null) {
+            throw new IllegalStateException("Module is null.");
+        }
+        System.out.println("Module asString: " + mod.getAsString());
+        System.out.println("Module ref: " + mod.getRef());
+        mod.getGlobalVariable("g1");
+        LLVMGetFirstGlobal(mod.getRef());
         return mod;
     }
 }
