@@ -89,15 +89,18 @@ public class IRToRISCVConverter {
     private void processInstruction(LLVMValueRef inst) throws IOException {
         int opcode = LLVMGetInstructionOpcode(inst);
         switch (opcode) {
+            case LLVMAlloca:
+                processAlloca(inst);
+                break;
+            case LLVMLoad:
+                processLoad(inst);
+                break;
+            case LLVMStore:
+                processStore(inst);
+                break;
             case LLVMAdd:
-                processBinaryOp(inst, opcode);
-                break;
             case LLVMSub:
-                processBinaryOp(inst, opcode);
-                break;
             case LLVMMul:
-                processBinaryOp(inst, opcode);
-                break;
             case LLVMSDiv:
                 processBinaryOp(inst, opcode);
                 break;
