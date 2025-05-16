@@ -11,51 +11,44 @@ import static org.bytedeco.llvm.global.LLVM.*;
 public class IRToRISCVConverter {
     private LLVMModuleRef module;
     private AsmBuilder builder;
-    private Map<LLVMValueRef, String> valueToRegister;
+    private Map<LLVMValueRef, String> valueToStackLocation; // 变量到栈位置的映射
+    private int stackOffset = 0;
+    private int maxStackOffset = 0;
 
     public IRToRISCVConverter(LLVMModuleRef module, String outputFilePath) throws IOException {
         this.module = module;
         this.builder = new AsmBuilder(outputFilePath);
-        this.valueToRegister = new HashMap<>();
+        this.valueToStackLocation = new HashMap<>();
     }
 
     public void convert() throws IOException {
-
         processGlobals();
-        printDebugInfo(LLVMGetFirstGlobal(module));
-        LLVMValueRef func = LLVMGetFirstFunction(module);
-        System.out.println("first func name "+LLVMGetValueName(func).getString());
         processFunctions();
-        System.out.println(module);
-        printDebugInfo(LLVMGetFirstFunction(module));
         builder.close();
     }
 
-    private void printDebugInfo(LLVMValueRef message) {
-        System.out.println("current message: " + message);
-    }
-
     private void processGlobals() throws IOException {
+        builder.startDataSection();
         for (LLVMValueRef global = LLVMGetFirstGlobal(module); global != null; global = LLVMGetNextGlobal(global)) {
             String name = LLVMGetValueName(global).getString();
             if (LLVMIsAGlobalVariable(global) != null) {
                 LLVMValueRef initializer = LLVMGetInitializer(global);
-                if (LLVMIsAConstantInt(initializer) != null) {
-                    long value = LLVMConstIntGetSExtValue(initializer);
-                    builder.global(name, value);
+                if (initializer != null) {
+                    if (LLVMIsAConstantInt(initializer) != null) {
+                        long value = LLVMConstIntGetSExtValue(initializer);
+                        builder.global(name, value);
+                    }
+                } else {
+                    builder.global(name, 0); // 未初始化的全局变量默认值为0
                 }
             }
         }
     }
 
     private void processFunctions() throws IOException {
-        boolean needStartTextSection = true;
+        builder.startTextSection();
         for (LLVMValueRef func = LLVMGetFirstFunction(module); func != null; func = LLVMGetNextFunction(func)) {
             if (LLVMGetValueName(func).getString().equals("main")) {
-                if(needStartTextSection){
-                    builder.startTextSection();
-                    needStartTextSection = false;
-                }
                 processMainFunction(func);
             }
         }
@@ -64,19 +57,25 @@ public class IRToRISCVConverter {
     private void processMainFunction(LLVMValueRef func) throws IOException {
         builder.declareGlobal("main");
         builder.label("main");
-        builder.addi("sp", "sp", "-64"); // 分配栈帧
+
+        // 计算栈帧大小（16字节对齐）
+        int stackFrameSize = ((maxStackOffset + 15) / 16) * 16;
+        builder.addi("sp", "sp", "-" + stackFrameSize); // 分配栈帧
+
+        // 重置栈偏移，用于局部变量分配
+        stackOffset = -4;
 
         for (LLVMBasicBlockRef bb = LLVMGetFirstBasicBlock(func); bb != null; bb = LLVMGetNextBasicBlock(bb)) {
             processBasicBlock(bb);
         }
 
-        builder.addi("sp", "sp", "64"); // 释放栈帧
+        builder.addi("sp", "sp", String.valueOf(stackFrameSize)); // 释放栈帧
         builder.li("a7", "93");
         builder.ecall();
     }
 
     private void processBasicBlock(LLVMBasicBlockRef bb) throws IOException {
-        String bbName = String.valueOf(LLVMGetBasicBlockName(bb).getString());
+        String bbName = LLVMGetBasicBlockName(bb).getString();
         if (!bbName.isEmpty()) {
             builder.label(bbName);
         }
@@ -114,73 +113,115 @@ public class IRToRISCVConverter {
     }
 
     private void processAlloca(LLVMValueRef inst) {
-        String varName = String.valueOf(LLVMGetValueName(inst));
-        valueToRegister.put(inst, varName);
+        // 为局部变量分配栈空间
+        String varName = LLVMGetValueName(inst).getString();
+        stackOffset -= 4; // 每个变量分配4字节（32位整数）
+        if (stackOffset < maxStackOffset) {
+            maxStackOffset = stackOffset;
+        }
+        valueToStackLocation.put(inst, stackOffset + "(sp)");
     }
 
     private void processLoad(LLVMValueRef inst) throws IOException {
         LLVMValueRef ptr = LLVMGetOperand(inst, 0);
-        String destReg = getOrCreateRegister(inst);
-        String src = getValueLocation(ptr);
+        String destReg = "t0"; // 临时使用t0寄存器
 
         if (LLVMIsAGlobalVariable(ptr) != null) {
-            builder.la("t0", LLVMGetValueName(ptr).getString());
-            builder.lw(destReg, "0(t0)");
+            // 加载全局变量
+            String globalName = LLVMGetValueName(ptr).getString();
+            builder.la("t1", globalName);
+            builder.lw(destReg, "0(t1)");
         } else {
-            builder.lw(destReg, src);
+            // 加载局部变量
+            String stackLocation = valueToStackLocation.get(ptr);
+            builder.lw(destReg, stackLocation);
         }
+
+        // 将结果存储回栈上
+        String resultLocation = valueToStackLocation.computeIfAbsent(inst, k -> {
+            stackOffset -= 4;
+            if (stackOffset < maxStackOffset) {
+                maxStackOffset = stackOffset;
+            }
+            return stackOffset + "(sp)";
+        });
+        builder.sw(destReg, resultLocation);
     }
 
     private void processStore(LLVMValueRef inst) throws IOException {
         LLVMValueRef value = LLVMGetOperand(inst, 0);
         LLVMValueRef ptr = LLVMGetOperand(inst, 1);
-        String srcReg = getValueRegister(value);
-        String dest = getValueLocation(ptr);
+
+        String valueReg;
+        if (LLVMIsAConstantInt(value) != null) {
+            long constValue = LLVMConstIntGetSExtValue(value);
+            valueReg = "t0";
+            builder.li(valueReg, String.valueOf(constValue));
+        } else {
+            // 从栈中加载值
+            String valueLocation = valueToStackLocation.get(value);
+            valueReg = "t0";
+            builder.lw(valueReg, valueLocation);
+        }
 
         if (LLVMIsAGlobalVariable(ptr) != null) {
-            builder.la("t0", LLVMGetValueName(ptr).getString());
-            builder.sw(srcReg, "0(t0)");
+            // 存储到全局变量
+            String globalName = LLVMGetValueName(ptr).getString();
+            builder.la("t1", globalName);
+            builder.sw(valueReg, "0(t1)");
         } else {
-            builder.sw(srcReg, dest);
+            // 存储到局部变量
+            String stackLocation = valueToStackLocation.get(ptr);
+            builder.sw(valueReg, stackLocation);
         }
     }
 
     private void processBinaryOp(LLVMValueRef inst, int opcode) throws IOException {
         String op = getOpCodeName(opcode);
-        String destReg = getOrCreateRegister(inst);
         LLVMValueRef lhs = LLVMGetOperand(inst, 0);
         LLVMValueRef rhs = LLVMGetOperand(inst, 1);
 
-        String lhsReg = getValueRegister(lhs);
-        String rhsReg = getValueRegister(rhs);
+        String lhsReg = "t0";
+        String rhsReg = "t1";
 
-        builder.op2(op, destReg, lhsReg, rhsReg);
+        // 加载左操作数
+        if (LLVMIsAConstantInt(lhs) != null) {
+            long constValue = LLVMConstIntGetSExtValue(lhs);
+            builder.li(lhsReg, String.valueOf(constValue));
+        } else {
+            String lhsLocation = valueToStackLocation.get(lhs);
+            builder.lw(lhsReg, lhsLocation);
+        }
+
+        // 加载右操作数
+        if (LLVMIsAConstantInt(rhs) != null) {
+            long constValue = LLVMConstIntGetSExtValue(rhs);
+            builder.li(rhsReg, String.valueOf(constValue));
+        } else {
+            String rhsLocation = valueToStackLocation.get(rhs);
+            builder.lw(rhsReg, rhsLocation);
+        }
+
+        // 执行运算
+        builder.op2(op, lhsReg, lhsReg, rhsReg);
+
+        // 将结果存储回栈上
+        String resultLocation = valueToStackLocation.computeIfAbsent(inst, k -> {
+            stackOffset -= 4;
+            if (stackOffset < maxStackOffset) {
+                maxStackOffset = stackOffset;
+            }
+            return stackOffset + "(sp)";
+        });
+        builder.sw(lhsReg, resultLocation);
     }
 
     private void processReturn(LLVMValueRef inst) throws IOException {
         if (LLVMGetNumOperands(inst) > 0) {
             LLVMValueRef retVal = LLVMGetOperand(inst, 0);
-            String retReg = getValueRegister(retVal);
-            builder.mv("a0", retReg);
+            String retLocation = valueToStackLocation.get(retVal);
+            builder.lw("a0", retLocation);
         }
-    }
-
-    private String getValueLocation(LLVMValueRef value) {
-        return valueToRegister.getOrDefault(value, "");
-    }
-
-    private String getValueRegister(LLVMValueRef value) throws IOException {
-        if (LLVMIsAConstantInt(value) != null) {
-            long constValue = LLVMConstIntGetSExtValue(value);
-            String reg = getOrCreateRegister(value);
-            builder.li(reg, String.valueOf(constValue));
-            return reg;
-        }
-        return valueToRegister.getOrDefault(value, "");
-    }
-
-    private String getOrCreateRegister(LLVMValueRef value) {
-        return valueToRegister.computeIfAbsent(value, k -> "t" + valueToRegister.size());
     }
 
     private String getOpCodeName(int opcode) {
@@ -193,3 +234,4 @@ public class IRToRISCVConverter {
         }
     }
 }
+

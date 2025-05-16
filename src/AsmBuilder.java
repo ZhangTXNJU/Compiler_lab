@@ -1,65 +1,70 @@
-import java.io.BufferedWriter;
-import java.io.FileWriter;
 import java.io.IOException;
 
-public class AsmBuilder {
-    private BufferedWriter writer;
+class AsmBuilder {
+    private StringBuilder buffer;
+    private String outputFilePath;
 
-    public AsmBuilder(String outputFilePath) throws IOException {
-        this.writer = new BufferedWriter(new FileWriter(outputFilePath));
+    public AsmBuilder(String outputFilePath) {
+        this.buffer = new StringBuilder();
+        this.outputFilePath = outputFilePath;
     }
 
-    public void startTextSection() throws IOException {
-        writer.write(".text\n");
+    public void startDataSection() {
+        buffer.append(".data\n");
     }
 
-    public void declareGlobal(String symbol) throws IOException {
-        writer.write(".globl " + symbol + "\n");
+    public void startTextSection() {
+        buffer.append(".text\n");
     }
 
-    public void label(String name) throws IOException {
-        writer.write(name + ":\n");
+    public void declareGlobal(String symbol) {
+        buffer.append(String.format(".globl %s\n", symbol));
     }
 
-    public void op2(String op, String dest, String lhs, String rhs) throws IOException {
-        writer.write("  " + op + " " + dest + ", " + lhs + ", " + rhs + "\n");
+    public void label(String name) {
+        buffer.append(String.format("%s:\n", name));
     }
 
-    public void addi(String dest, String src, String imm) throws IOException {
-        writer.write("  addi " + dest + ", " + src + ", " + imm + "\n");
+    public void global(String name, long value) {
+        buffer.append(String.format("%s:\n", name));
+        buffer.append(String.format("  .word %d\n", value));
     }
 
-    public void li(String dest, String imm) throws IOException {
-        writer.write("  li " + dest + ", " + imm + "\n");
+    public void op2(String op, String dest, String lhs, String rhs) {
+        buffer.append(String.format("  %s %s, %s, %s\n", op, dest, lhs, rhs));
     }
 
-    public void lw(String dest, String addr) throws IOException {
-        writer.write("  lw " + dest + ", " + addr + "\n");
+    public void addi(String dest, String src, String imm) {
+        buffer.append(String.format("  addi %s, %s, %s\n", dest, src, imm));
     }
 
-    public void sw(String src, String addr) throws IOException {
-        writer.write("  sw " + src + ", " + addr + "\n");
+    public void li(String dest, String imm) {
+        buffer.append(String.format("  li %s, %s\n", dest, imm));
     }
 
-    public void mv(String dest, String src) throws IOException {
-        writer.write("  mv " + dest + ", " + src + "\n");
+    public void lw(String dest, String addr) {
+        buffer.append(String.format("  lw %s, %s\n", dest, addr));
     }
 
-    public void la(String dest, String symbol) throws IOException {
-        writer.write("  la " + dest + ", " + symbol + "\n");
+    public void sw(String src, String addr) {
+        buffer.append(String.format("  sw %s, %s\n", src, addr));
     }
 
-    public void ecall() throws IOException {
-        writer.write("  ecall\n");
+    public void mv(String dest, String src) {
+        buffer.append(String.format("  mv %s, %s\n", dest, src));
     }
 
-    public void global(String name, long value) throws IOException {
-        writer.write(".data\n");
-        writer.write(name + ":\n");
-        writer.write("  .word " + value + "\n");
+    public void la(String dest, String symbol) {
+        buffer.append(String.format("  la %s, %s\n", dest, symbol));
+    }
+
+    public void ecall() {
+        buffer.append("  ecall\n");
     }
 
     public void close() throws IOException {
+        java.io.FileWriter writer = new java.io.FileWriter(outputFilePath);
+        writer.write(buffer.toString());
         writer.close();
     }
 }

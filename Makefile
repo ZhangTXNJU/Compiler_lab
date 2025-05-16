@@ -45,6 +45,12 @@ submit: clean
 	bash submit.sh
 
 
+ic:
+	java -jar lib/rars.jar code-gen/test_out.out ic
+
+a0:
+	java -jar lib/rars.jar code-gen/test_out.out a0
+
 .PHONY: compile antlr test run clean submit
 
 
