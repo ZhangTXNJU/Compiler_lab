@@ -28,7 +28,6 @@ public class IRToRISCVConverter {
     }
 
     private void processGlobals() throws IOException {
-        builder.startDataSection();
         for (LLVMValueRef global = LLVMGetFirstGlobal(module); global != null; global = LLVMGetNextGlobal(global)) {
             String name = LLVMGetValueName(global).getString();
             if (LLVMIsAGlobalVariable(global) != null) {
@@ -219,9 +218,23 @@ public class IRToRISCVConverter {
     private void processReturn(LLVMValueRef inst) throws IOException {
         if (LLVMGetNumOperands(inst) > 0) {
             LLVMValueRef retVal = LLVMGetOperand(inst, 0);
-            String retLocation = valueToStackLocation.get(retVal);
-            builder.lw("a0", retLocation);
+            String retReg = getValueRegister(retVal); // 使用处理常量的逻辑
+            builder.mv("a0", retReg); // 将结果移动到 a0
+        } else {
+            // 处理无返回值的情况（可选）
+            builder.li("a0", "0"); // 默认返回0
         }
+    }
+
+    private String getValueRegister(LLVMValueRef value) throws IOException {
+        if (LLVMIsAConstantInt(value) != null) {
+            long constValue = LLVMConstIntGetSExtValue(value);
+            String reg = "t0"; // 直接使用固定寄存器 t0 存储常量
+            builder.li(reg, String.valueOf(constValue)); // 生成 li 指令
+            return reg;
+        }
+        // 处理非常量的情况，使用正确的映射表
+        return valueToStackLocation.getOrDefault(value, "");
     }
 
     private String getOpCodeName(int opcode) {
