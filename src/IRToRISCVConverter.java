@@ -22,7 +22,12 @@ public class IRToRISCVConverter {
     }
 
     public void convert() throws IOException {
+        // 先处理数据段
+        builder.startDataSection();
         processGlobals();
+
+        // 再处理代码段
+        builder.startTextSection();
         processFunctions();
         builder.close();
     }
@@ -45,7 +50,6 @@ public class IRToRISCVConverter {
     }
 
     private void processFunctions() throws IOException {
-        builder.startTextSection();
         for (LLVMValueRef func = LLVMGetFirstFunction(module); func != null; func = LLVMGetNextFunction(func)) {
             if (LLVMGetValueName(func).getString().equals("main")) {
                 processMainFunction(func);
@@ -58,12 +62,31 @@ public class IRToRISCVConverter {
         builder.label("main");
 
         // 计算栈帧大小（16字节对齐）
-        int stackFrameSize = ((maxStackOffset + 15) / 16) * 16;
+        // 先重置栈偏移，遍历所有指令来计算最大栈使用
+        stackOffset = 0;
+        maxStackOffset = 0;
+
+        for (LLVMBasicBlockRef bb = LLVMGetFirstBasicBlock(func); bb != null; bb = LLVMGetNextBasicBlock(bb)) {
+            for (LLVMValueRef inst = LLVMGetFirstInstruction(bb); inst != null; inst = LLVMGetNextInstruction(inst)) {
+                // 只计算alloca指令的栈使用
+                if (LLVMGetInstructionOpcode(inst) == LLVMAlloca) {
+                    stackOffset -= 4;
+                    if (stackOffset < maxStackOffset) {
+                        maxStackOffset = stackOffset;
+                    }
+                }
+            }
+        }
+
+        // 计算实际栈帧大小（16字节对齐）
+        int stackFrameSize = ((-maxStackOffset + 15) / 16) * 16;
         builder.addi("sp", "sp", "-" + stackFrameSize); // 分配栈帧
 
-        // 重置栈偏移，用于局部变量分配
+        // 重置栈偏移，用于实际指令处理
         stackOffset = -4;
+        valueToStackLocation.clear(); // 清空之前的映射
 
+        // 处理所有基本块
         for (LLVMBasicBlockRef bb = LLVMGetFirstBasicBlock(func); bb != null; bb = LLVMGetNextBasicBlock(bb)) {
             processBasicBlock(bb);
         }
@@ -113,7 +136,6 @@ public class IRToRISCVConverter {
 
     private void processAlloca(LLVMValueRef inst) {
         // 为局部变量分配栈空间
-        String varName = LLVMGetValueName(inst).getString();
         stackOffset -= 4; // 每个变量分配4字节（32位整数）
         if (stackOffset < maxStackOffset) {
             maxStackOffset = stackOffset;
@@ -218,10 +240,18 @@ public class IRToRISCVConverter {
     private void processReturn(LLVMValueRef inst) throws IOException {
         if (LLVMGetNumOperands(inst) > 0) {
             LLVMValueRef retVal = LLVMGetOperand(inst, 0);
-            String retReg = getValueRegister(retVal); // 使用处理常量的逻辑
-            builder.mv("a0", retReg); // 将结果移动到 a0
+            String retLocation = valueToStackLocation.get(retVal);
+
+            // 修复：先加载返回值到寄存器，再移动到a0
+            if (retLocation != null) {
+                builder.lw("t0", retLocation);
+                builder.mv("a0", "t0");
+            } else {
+                // 如果没有栈位置（可能是常量），使用getValueRegister
+                String retReg = getValueRegister(retVal);
+                builder.mv("a0", retReg);
+            }
         } else {
-            // 处理无返回值的情况（可选）
             builder.li("a0", "0"); // 默认返回0
         }
     }
@@ -229,11 +259,10 @@ public class IRToRISCVConverter {
     private String getValueRegister(LLVMValueRef value) throws IOException {
         if (LLVMIsAConstantInt(value) != null) {
             long constValue = LLVMConstIntGetSExtValue(value);
-            String reg = "t0"; // 直接使用固定寄存器 t0 存储常量
-            builder.li(reg, String.valueOf(constValue)); // 生成 li 指令
+            String reg = "t0";
+            builder.li(reg, String.valueOf(constValue));
             return reg;
         }
-        // 处理非常量的情况，使用正确的映射表
         return valueToStackLocation.getOrDefault(value, "");
     }
 
@@ -247,4 +276,3 @@ public class IRToRISCVConverter {
         }
     }
 }
-
