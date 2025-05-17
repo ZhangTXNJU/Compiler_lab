@@ -69,6 +69,39 @@ class AsmBuilder {
         output("  ecall\n");
     }
 
+    //part4控制流
+    public void beq(String rs1, String rs2, String label) {
+        output(String.format("  beq %s, %s, %s\n", rs1, rs2, label));
+    }
+
+    public void bne(String rs1, String rs2, String label) {
+        output(String.format("  bne %s, %s, %s\n", rs1, rs2, label));
+    }
+
+    public void blt(String rs1, String rs2, String label) {
+        output(String.format("  blt %s, %s, %s\n", rs1, rs2, label));
+    }
+
+    public void bgt(String rs1, String rs2, String label) {
+        output(String.format("  bgt %s, %s, %s\n", rs1, rs2, label));
+    }
+
+    public void ble(String rs1, String rs2, String label) {
+        output(String.format("  ble %s, %s, %s\n", rs1, rs2, label));
+    }
+
+    public void bge(String rs1, String rs2, String label) {
+        output(String.format("  bge %s, %s, %s\n", rs1, rs2, label));
+    }
+
+    public void seqz(String rd, String rs) {
+        output(String.format("  seqz %s, %s\n", rd, rs));
+    }
+
+    public void snez(String rd, String rs) {
+        output(String.format("  snez %s, %s\n", rd, rs));
+    }
+
     public void close() throws IOException {
         try (java.io.FileWriter writer = new java.io.FileWriter(outputPath)) {
             writer.write(buffer.toString());
