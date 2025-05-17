@@ -360,6 +360,9 @@ public class IRToRISCVConverter {
             case LLVMBr:
                 generateBranch(inst);
                 break;
+            case LLVMZExt:  // 添加对 zext 的处理
+                generateZExt(inst);
+                break;
             default:
                 throw new UnsupportedOperationException(
                         "Unsupported instruction: " + opcode);
@@ -575,46 +578,45 @@ public class IRToRISCVConverter {
         LLVMValueRef rhs = LLVMGetOperand(inst, 1);
         Location destLoc = addrMap.get(inst);
 
-        // 加载左操作数
-        if (LLVMIsAConstantInt(lhs) != null) {
-            builder.li("t1", String.valueOf(LLVMConstIntGetSExtValue(lhs)));
-        } else {
-            loadValue("t1", lhs);
-        }
+        // 加载操作数
+        loadValue("t1", lhs);
+        loadValue("t2", rhs);
 
-        // 加载右操作数
-        if (LLVMIsAConstantInt(rhs) != null) {
-            builder.li("t2", String.valueOf(LLVMConstIntGetSExtValue(rhs)));
-        } else {
-            loadValue("t2", rhs);
-        }
+        String destReg = (destLoc instanceof RegisterLocation) ?
+                destLoc.toString() : "t0";
 
-        // 使用相应的指令实现比较
         switch(pred) {
             case LLVMIntEQ:
                 builder.op2("sub", "t0", "t1", "t2");
-                builder.seqz(destLoc.toString(), "t0");
+                builder.seqz(destReg, "t0");
                 break;
             case LLVMIntNE:
                 builder.op2("sub", "t0", "t1", "t2");
-                builder.snez(destLoc.toString(), "t0");
+                builder.snez(destReg, "t0");
                 break;
             case LLVMIntSGT:
-                builder.op2("sgt", destLoc.toString(), "t1", "t2");
+                builder.op2("sgt", destReg, "t1", "t2");
                 break;
             case LLVMIntSGE:
                 builder.op2("slt", "t0", "t1", "t2");
-                builder.seqz(destLoc.toString(), "t0");
+                builder.seqz(destReg, "t0");
                 break;
             case LLVMIntSLT:
-                builder.op2("slt", destLoc.toString(), "t1", "t2");
+                builder.op2("slt", destReg, "t1", "t2");
                 break;
             case LLVMIntSLE:
                 builder.op2("sgt", "t0", "t1", "t2");
-                builder.seqz(destLoc.toString(), "t0");
+                builder.seqz(destReg, "t0");
                 break;
             default:
                 throw new IllegalStateException("Unsupported comparison predicate: " + pred);
+        }
+
+        // 如果目标不是寄存器，存储结果
+        if (!(destLoc instanceof RegisterLocation)) {
+            if (destLoc instanceof StackLocation) {
+                builder.sw("t0", destLoc.toString());
+            }
         }
     }
 
@@ -633,6 +635,28 @@ public class IRToRISCVConverter {
             // 无条件跳转
             String label = LLVMGetBasicBlockName(LLVMValueAsBasicBlock(LLVMGetOperand(inst, 0))).getString();
             builder.j(label);
+        }
+    }
+
+    private void generateZExt(LLVMValueRef inst) {
+        // zext 指令将 i1 扩展为 i32，实际上就是将 0/1 值保持不变
+        LLVMValueRef value = LLVMGetOperand(inst, 0);
+        Location destLoc = addrMap.get(inst);
+
+        // 加载源值
+        if (LLVMIsAConstantInt(value) != null) {
+            builder.li("t0", String.valueOf(LLVMConstIntGetSExtValue(value)));
+        } else {
+            loadValue("t0", value);
+        }
+
+        // 存储结果
+        if (destLoc instanceof RegisterLocation) {
+            // 如果目标是寄存器，直接移动
+            builder.mv(destLoc.toString(), "t0");
+        } else if (destLoc instanceof StackLocation) {
+            // 如果目标是栈，存储到栈上
+            builder.sw("t0", destLoc.toString());
         }
     }
 }
