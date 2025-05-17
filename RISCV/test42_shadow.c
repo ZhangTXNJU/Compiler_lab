@@ -1,0 +1,7 @@
+int a = 0;
+int main() {
+    {
+        int a = 1;
+    }
+    return a;
+}

@@ -73,9 +73,6 @@ public class Main {
         IRGenerator generator = new IRGenerator(output);
         moduleRef = generator.getMod(tree).getRef();
 
-        LLVMValueRef global = LLVMGetFirstGlobal(moduleRef);
-        LLVMValueRef func = LLVMGetFirstFunction(moduleRef);
-
 
          // 这里需要从前面的步骤中获取实际的Module对象
         //var moduleRef = mod.getRef();
