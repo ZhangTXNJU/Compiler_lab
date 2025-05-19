@@ -76,241 +76,178 @@ public class IRToRISCVConverter {
         }
     }
 
+//    private void calculateLifetimes() {
+//        for (LLVMValueRef func = LLVMGetFirstFunction(module);
+//             func != null;
+//             func = LLVMGetNextFunction(func)) {
+//            // 遍历每个基本块和指令，记录变量的生命周期
+//            for (LLVMBasicBlockRef bb = LLVMGetFirstBasicBlock(func);
+//                 bb != null;
+//                 bb = LLVMGetNextBasicBlock(bb)) {
+//                for (LLVMValueRef inst = LLVMGetFirstInstruction(bb);
+//                     inst != null;
+//                     inst = LLVMGetNextInstruction(inst)) {
+//                    recordLifetime(inst);
+//                    currentLine++;
+//                }
+//            }
+//        }
+//    }
+
+
+
+
     private void calculateLifetimes() {
+        // 清空当前行号
+        currentLine = 0;
+
+        // 记录每个变量的定义点和所有使用点
+        Map<LLVMValueRef, Integer> defLine = new HashMap<>();
+        Map<LLVMValueRef, List<Integer>> useLines = new HashMap<>();
+
+        // 遍历所有函数、基本块、指令
         for (LLVMValueRef func = LLVMGetFirstFunction(module);
              func != null;
              func = LLVMGetNextFunction(func)) {
-            // 遍历每个基本块和指令，记录变量的生命周期
+
+            if (LLVMIsDeclaration(func) != 0) continue;
+
+            // 获取函数中的所有基本块
+            List<LLVMBasicBlockRef> blocks = new ArrayList<>();
             for (LLVMBasicBlockRef bb = LLVMGetFirstBasicBlock(func);
                  bb != null;
                  bb = LLVMGetNextBasicBlock(bb)) {
-                for (LLVMValueRef inst = LLVMGetFirstInstruction(bb);
-                     inst != null;
-                     inst = LLVMGetNextInstruction(inst)) {
-                    recordLifetime(inst);
-                    currentLine++;
+                blocks.add(bb);
+            }
+
+            // 初始化 def, use, in, out 集合
+            Map<LLVMBasicBlockRef, Set<LLVMValueRef>> def = new HashMap<>();
+            Map<LLVMBasicBlockRef, Set<LLVMValueRef>> use = new HashMap<>();
+            Map<LLVMBasicBlockRef, Set<LLVMValueRef>> in = new HashMap<>();
+            Map<LLVMBasicBlockRef, Set<LLVMValueRef>> out = new HashMap<>();
+
+            for (LLVMBasicBlockRef bb : blocks) {
+                def.put(bb, new HashSet<>());
+                use.put(bb, new HashSet<>());
+                in.put(bb, new HashSet<>());
+                out.put(bb, new HashSet<>());
+            }
+
+            // 分析每个基本块的 def 和 use 集合
+            for (LLVMBasicBlockRef bb : blocks) {
+                analyzeBBInstructions(bb, def.get(bb), use.get(bb));
+            }
+
+            // 迭代计算 in 和 out 集合，直到收敛
+            boolean changed = true;
+            while (changed) {
+                changed = false;
+                for (LLVMBasicBlockRef bb : blocks) {
+                    Set<LLVMValueRef> oldIn = new HashSet<>(in.get(bb));
+                    Set<LLVMValueRef> oldOut = new HashSet<>(out.get(bb));
+
+                    // 计算 out[B] = union(in[S]) for all successors S of B
+                    out.get(bb).clear();
+                    LLVMValueRef terminator = LLVMGetBasicBlockTerminator(bb);
+                    if (terminator != null) {
+                        int successorCount = LLVMGetNumSuccessors(terminator);
+                        for (int i = 0; i < successorCount; i++) {
+                            LLVMBasicBlockRef successor = LLVMGetSuccessor(terminator, i);
+                            if (successor != null) {
+                                out.get(bb).addAll(in.get(successor));
+                            }
+                        }
+                    }
+
+                    // 计算 in[B] = use[B] union (out[B] - def[B])
+                    in.get(bb).clear();
+                    in.get(bb).addAll(use.get(bb));
+                    Set<LLVMValueRef> outMinusDef = new HashSet<>(out.get(bb));
+                    outMinusDef.removeAll(def.get(bb));
+                    in.get(bb).addAll(outMinusDef);
+
+                    if (!in.get(bb).equals(oldIn) || !out.get(bb).equals(oldOut)) {
+                        changed = true;
+                    }
                 }
             }
+
+            // 根据计算出的 in 集合更新生命周期
+            updateLifetimes(blocks, in, def, use);
+        }
+    }
+
+    private void analyzeBBInstructions(LLVMBasicBlockRef bb,
+                                       Set<LLVMValueRef> def,
+                                       Set<LLVMValueRef> use) {
+        for (LLVMValueRef inst = LLVMGetFirstInstruction(bb);
+             inst != null;
+             inst = LLVMGetNextInstruction(inst)) {
+
+            // 记录定义
+            String name = LLVMGetValueName(inst).getString();
+            if (!name.isEmpty()) {
+                def.add(inst);
+            }
+
+            // 记录使用
+            for (int i = 0; i < LLVMGetNumOperands(inst); i++) {
+                LLVMValueRef operand = LLVMGetOperand(inst, i);
+                // 跳过常量和全局变量
+                if (LLVMIsAConstantInt(operand) != null ||
+                        LLVMIsAGlobalVariable(operand) != null) {
+                    continue;
+                }
+                // 如果操作数不在def中，加入use集合
+                if (!def.contains(operand)) {
+                    use.add(operand);
+                }
+            }
+
+            currentLine++;
         }
     }
 
 
+    private void updateLifetimes(List<LLVMBasicBlockRef> blocks,
+                                 Map<LLVMBasicBlockRef, Set<LLVMValueRef>> in,
+                                 Map<LLVMBasicBlockRef, Set<LLVMValueRef>> def,
+                                 Map<LLVMBasicBlockRef, Set<LLVMValueRef>> use) {
+        int line = 0;
+        for (LLVMBasicBlockRef bb : blocks) {
+            // 对于基本块入口处活跃的变量
+            for (LLVMValueRef value : in.get(bb)) {
+                if (!lifeMap.containsKey(value)) {
+                    lifeMap.put(value, new int[]{line, line});
+                }
+                lifeMap.get(value)[1] = line;
+            }
 
+            // 遍历基本块中的指令
+            for (LLVMValueRef inst = LLVMGetFirstInstruction(bb);
+                 inst != null;
+                 inst = LLVMGetNextInstruction(inst)) {
 
+                // 更新定义点
+                if (def.get(bb).contains(inst)) {
+                    lifeMap.put(inst, new int[]{line, line});
+                }
 
+                // 更新使用点
+                for (int i = 0; i < LLVMGetNumOperands(inst); i++) {
+                    LLVMValueRef operand = LLVMGetOperand(inst, i);
+                    if (use.get(bb).contains(operand)) {
+                        if (!lifeMap.containsKey(operand)) {
+                            lifeMap.put(operand, new int[]{line, line});
+                        }
+                        lifeMap.get(operand)[1] = line;
+                    }
+                }
 
-
-
-
-
-
-
-
-//    private void calculateLifetimes() {
-//        currentLine = 0;
-//
-//        // 1. 构建基本块的控制流图信息
-//        Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors = new HashMap<>();
-//        Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors = new HashMap<>();
-//
-//        // 2. 记录每个基本块中的定义和使用
-//        Map<LLVMBasicBlockRef, Set<LLVMValueRef>> blockDefs = new HashMap<>();
-//        Map<LLVMBasicBlockRef, Set<LLVMValueRef>> blockUses = new HashMap<>();
-//
-//        // 第一遍扫描：收集基本块信息
-//        for (LLVMValueRef func = LLVMGetFirstFunction(module);
-//             func != null;
-//             func = LLVMGetNextFunction(func)) {
-//
-//            for (LLVMBasicBlockRef bb = LLVMGetFirstBasicBlock(func);
-//                 bb != null;
-//                 bb = LLVMGetNextBasicBlock(bb)) {
-//
-//                blockDefs.put(bb, new HashSet<>());
-//                blockUses.put(bb, new HashSet<>());
-//                successors.put(bb, new HashSet<>());
-//                predecessors.put(bb, new HashSet<>());
-//
-//                // 记录基本块起始行
-//                String bbName = LLVMGetBasicBlockName(bb).getString();
-//                blockStartLines.put(bbName, currentLine);
-//
-//                analyzeBBInstructions(bb, blockDefs, blockUses, successors);
-//            }
-//
-//            // 建立前驱关系
-//            buildPredecessors(successors, predecessors);
-//        }
-//
-//        // 第二遍扫描：计算每个变量的活跃区间
-//        for (Map.Entry<LLVMBasicBlockRef, Set<LLVMValueRef>> entry : blockDefs.entrySet()) {
-//            for (LLVMValueRef value : entry.getValue()) {
-//                if (!lifeMap.containsKey(value)) {
-//                    computeValueLifetime(value, entry.getKey(), blockDefs, blockUses, successors, predecessors);
-//                }
-//            }
-//        }
-//    }
-//
-//    private void analyzeBBInstructions(LLVMBasicBlockRef bb,
-//                                       Map<LLVMBasicBlockRef, Set<LLVMValueRef>> defs,
-//                                       Map<LLVMBasicBlockRef, Set<LLVMValueRef>> uses,
-//                                       Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors) {
-//        // 分析基本块中的每条指令
-//        for (LLVMValueRef inst = LLVMGetFirstInstruction(bb);
-//             inst != null;
-//             inst = LLVMGetNextInstruction(inst)) {
-//
-//            // 记录定义
-//            String name = LLVMGetValueName(inst).getString();
-//            if (!name.isEmpty()) {
-//                defs.get(bb).add(inst);
-//                lifeMap.put(inst, new int[]{currentLine, currentLine});
-//            }
-//
-//            // 记录使用
-//            for (int i = 0; i < LLVMGetNumOperands(inst); i++) {
-//                LLVMValueRef operand = LLVMGetOperand(inst, i);
-//                if (!isConstOrGlobal(operand)) {
-//                    uses.get(bb).add(operand);
-//                }
-//            }
-//
-//            // 处理跳转指令
-//            if (LLVMGetInstructionOpcode(inst) == LLVMBr) {
-//                addSuccessors(inst, bb, successors);
-//            }
-//
-//            currentLine++;
-//        }
-//    }
-//
-//    private void computeValueLifetime(LLVMValueRef value,
-//                                      LLVMBasicBlockRef defBlock,
-//                                      Map<LLVMBasicBlockRef, Set<LLVMValueRef>> defs,
-//                                      Map<LLVMBasicBlockRef, Set<LLVMValueRef>> uses,
-//                                      Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors,
-//                                      Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors) {
-//        Set<LLVMBasicBlockRef> liveBlocks = new HashSet<>();
-//        Queue<LLVMBasicBlockRef> workList = new LinkedList<>();
-//
-//        // 从定义点开始分析
-//        workList.add(defBlock);
-//        liveBlocks.add(defBlock);
-//
-//        // 向后传播，直到没有新的活跃块
-//        while (!workList.isEmpty()) {
-//            LLVMBasicBlockRef currentBB = workList.poll();
-//
-//            for (LLVMBasicBlockRef succ : successors.get(currentBB)) {
-//                if (!defs.get(succ).contains(value) &&
-//                        (uses.get(succ).contains(value) || hasLiveSuccessor(succ, value, liveBlocks))) {
-//                    if (!liveBlocks.contains(succ)) {
-//                        liveBlocks.add(succ);
-//                        workList.add(succ);
-//                    }
-//                }
-//            }
-//        }
-//
-//        // 更新活跃区间
-//        updateLifetime(value, liveBlocks);
-//    }
-//
-//    private void buildPredecessors(
-//            Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors,
-//            Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors) {
-//
-//        // 遍历所有基本块的后继关系，建立前驱关系
-//        for (Map.Entry<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> entry : successors.entrySet()) {
-//            LLVMBasicBlockRef block = entry.getKey();
-//            for (LLVMBasicBlockRef succ : entry.getValue()) {
-//                predecessors.get(succ).add(block);
-//            }
-//        }
-//    }
-//
-//    private boolean isConstOrGlobal(LLVMValueRef value) {
-//        return LLVMIsAConstantInt(value) != null ||
-//                LLVMIsAGlobalVariable(value) != null ||
-//                LLVMGetValueKind(value) == 1;  // 1 表示 label
-//    }
-//
-//    private void addSuccessors(
-//            LLVMValueRef inst,
-//            LLVMBasicBlockRef bb,
-//            Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors) {
-//
-//        int numSucc = LLVMGetNumSuccessors(inst);
-//        for (int i = 0; i < numSucc; i++) {
-//            LLVMBasicBlockRef succ = LLVMGetSuccessor(inst, i);
-//            successors.get(bb).add(succ);
-//        }
-//    }
-//
-//    private boolean hasLiveSuccessor(
-//            LLVMBasicBlockRef block,
-//            LLVMValueRef value,
-//            Set<LLVMBasicBlockRef> liveBlocks) {
-//
-//        // 如果当前块已经在活跃集合中，说明后继块使用了这个变量
-//        if (liveBlocks.contains(block)) {
-//            return true;
-//        }
-//
-//        // 获取终结指令
-//        LLVMValueRef terminator = LLVMGetBasicBlockTerminator(block);
-//        if (terminator != null) {
-//            // 检查所有后继基本块
-//            int numSucc = LLVMGetNumSuccessors(terminator);
-//            for (int i = 0; i < numSucc; i++) {
-//                LLVMBasicBlockRef succ = LLVMGetSuccessor(terminator, i);
-//                if (liveBlocks.contains(succ)) {
-//                    return true;
-//                }
-//            }
-//        }
-//
-//        return false;
-//    }
-//
-//    private void updateLifetime(
-//            LLVMValueRef value,
-//            Set<LLVMBasicBlockRef> liveBlocks) {
-//
-//        int startLine = Integer.MAX_VALUE;
-//        int endLine = Integer.MIN_VALUE;
-//
-//        // 遍历所有活跃的基本块，找出最早的定义点和最后的使用点
-//        for (LLVMBasicBlockRef block : liveBlocks) {
-//            String bbName = LLVMGetBasicBlockName(block).getString();
-//            int blockStart = blockStartLines.getOrDefault(bbName, 0);
-//
-//            for (LLVMValueRef inst = LLVMGetFirstInstruction(block);
-//                 inst != null;
-//                 inst = LLVMGetNextInstruction(inst)) {
-//
-//                // 如果这是变量的定义点
-//                if (inst.equals(value)) {
-//                    startLine = Math.min(startLine, blockStart);
-//                }
-//
-//                // 检查使用点
-//                for (int i = 0; i < LLVMGetNumOperands(inst); i++) {
-//                    if (LLVMGetOperand(inst, i).equals(value)) {
-//                        endLine = Math.max(endLine, blockStart);
-//                    }
-//                }
-//                blockStart++;
-//            }
-//        }
-//
-//        // 更新生命周期
-//        if (startLine != Integer.MAX_VALUE && endLine != Integer.MIN_VALUE) {
-//            lifeMap.put(value, new int[]{startLine, endLine});
-//        }
-//    }
-
+                line++;
+            }
+        }
+    }
 
 
 
