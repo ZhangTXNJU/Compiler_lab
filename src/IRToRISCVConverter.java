@@ -95,8 +95,6 @@ public class IRToRISCVConverter {
 //    }
 
 
-
-
     private void calculateLifetimes() {
         // 清空当前行号
         currentLine = 0;
@@ -248,8 +246,6 @@ public class IRToRISCVConverter {
             }
         }
     }
-
-
 
 
 
