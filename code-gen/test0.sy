@@ -4,13 +4,13 @@ int global_var = 1;
 
 int main() {
 
-
+    int k = 5;
     int num = 1;
 
     int c = num;
 
 
 
-    return num * num + c;
+    return num * num + c + k;
 
 }
