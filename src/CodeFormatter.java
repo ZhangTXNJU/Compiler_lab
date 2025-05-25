@@ -386,4 +386,5 @@ public class CodeFormatter extends SysYParserBaseVisitor<Void> {
         // 这里需要根据实际的语法规则来实现获取类型的逻辑
         return "int";
     }
+
 }
