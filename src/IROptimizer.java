@@ -549,6 +549,42 @@ public class IROptimizer {
         removeUnusedVariables(unusedVars);
     }
 
+//    private void analyzeVariableUsage(LLVMValueRef function) {
+//        System.out.println("\n--- 分析变量使用情况 ---");
+//        variableDefCount.clear();
+//        variableUseCount.clear();
+//
+//        LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
+//        while (block != null) {
+//            LLVMValueRef inst = LLVMGetFirstInstruction(block);
+//            while (inst != null) {
+//                // 统计定义
+//                if (LLVMGetInstructionOpcode(inst) == LLVMAlloca) {
+//                    variableDefCount.put(inst, variableDefCount.getOrDefault(inst, 0) + 1);
+//                }
+//
+//                // 统计使用
+//                int numOperands = LLVMGetNumOperands(inst);
+//                for (int i = 0; i < numOperands; i++) {
+//                    LLVMValueRef operand = LLVMGetOperand(inst, i);
+//                    if (LLVMGetInstructionOpcode(operand) == LLVMAlloca) {
+//                        variableUseCount.put(operand, variableUseCount.getOrDefault(operand, 0) + 1);
+//                    }
+//                }
+//
+//                inst = LLVMGetNextInstruction(inst);
+//            }
+//            block = LLVMGetNextBasicBlock(block);
+//        }
+//
+//        System.out.println("变量使用分析完成");
+//        variableDefCount.forEach((var, count) -> {
+//            String varName = getInstructionName(var);
+//            int useCount = variableUseCount.getOrDefault(var, 0);
+//            System.out.println("  " + varName + " 定义:" + count + " 使用:" + useCount);
+//        });
+//    }
+
     private void analyzeVariableUsage(LLVMValueRef function) {
         System.out.println("\n--- 分析变量使用情况 ---");
         variableDefCount.clear();
@@ -558,7 +594,7 @@ public class IROptimizer {
         while (block != null) {
             LLVMValueRef inst = LLVMGetFirstInstruction(block);
             while (inst != null) {
-                // 统计定义
+                // 统计定义（alloca指令）
                 if (LLVMGetInstructionOpcode(inst) == LLVMAlloca) {
                     variableDefCount.put(inst, variableDefCount.getOrDefault(inst, 0) + 1);
                 }
@@ -567,8 +603,11 @@ public class IROptimizer {
                 int numOperands = LLVMGetNumOperands(inst);
                 for (int i = 0; i < numOperands; i++) {
                     LLVMValueRef operand = LLVMGetOperand(inst, i);
-                    if (LLVMGetInstructionOpcode(operand) == LLVMAlloca) {
-                        variableUseCount.put(operand, variableUseCount.getOrDefault(operand, 0) + 1);
+                    // 只有在非store指令中作为操作数时才计算使用
+                    if (LLVMGetInstructionOpcode(inst) != LLVMStore || i != 1) {
+                        if (LLVMGetInstructionOpcode(operand) == LLVMAlloca) {
+                            variableUseCount.put(operand, variableUseCount.getOrDefault(operand, 0) + 1);
+                        }
                     }
                 }
 
@@ -607,16 +646,43 @@ public class IROptimizer {
     private void removeUnusedVariables(List<LLVMValueRef> unusedVars) {
         System.out.println("\n--- 消除未使用变量 ---");
 
+        // 先收集所有需要删除的store指令
+        Map<LLVMValueRef, List<LLVMValueRef>> storesToRemove = new HashMap<>();
         for (LLVMValueRef var : unusedVars) {
-            // 删除相关的store指令
-            removeRelatedStores(var);
-
-            // 删除alloca指令
-            LLVMInstructionEraseFromParent(var);
-            System.out.println("已删除未使用变量: " + getInstructionName(var));
+            List<LLVMValueRef> stores = collectRelatedStores(var);
+            storesToRemove.put(var, stores);
         }
 
-        System.out.println("未使用变量消除完成，共删除 " + unusedVars.size() + " 个变量");
+        // 先删除所有store指令
+        for (List<LLVMValueRef> stores : storesToRemove.values()) {
+            for (LLVMValueRef store : stores) {
+                LLVMInstructionEraseFromParent(store);
+            }
+        }
+
+        // 最后删除alloca指令
+        for (LLVMValueRef var : unusedVars) {
+            LLVMInstructionEraseFromParent(var);
+        }
+    }
+
+    private List<LLVMValueRef> collectRelatedStores(LLVMValueRef allocaInst) {
+        List<LLVMValueRef> stores = new ArrayList<>();
+
+        // 收集所有相关的store指令
+        LLVMUseRef use = LLVMGetFirstUse(allocaInst);
+        while (use != null && !use.isNull()) {
+            LLVMValueRef user = LLVMGetUser(use);
+            if (LLVMGetInstructionOpcode(user) == LLVMStore) {
+                LLVMValueRef pointer = LLVMGetOperand(user, 1);
+                if (pointersEqual(allocaInst, pointer)) {
+                    stores.add(user);
+                }
+            }
+            use = LLVMGetNextUse(use);
+        }
+
+        return stores;
     }
 
     private void removeRelatedStores(LLVMValueRef allocaInst) {
