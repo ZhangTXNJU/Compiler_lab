@@ -96,19 +96,13 @@ public class IRToRISCVConverter {
 
 
     private void calculateLifetimes() {
-        // 清空当前行号
+        // 初始化行号
         currentLine = 0;
 
-        // 记录每个变量的定义点和所有使用点
-        Map<LLVMValueRef, Integer> defLine = new HashMap<>();
-        Map<LLVMValueRef, List<Integer>> useLines = new HashMap<>();
-
-        // 遍历所有函数、基本块、指令
+        // 遍历所有函数
         for (LLVMValueRef func = LLVMGetFirstFunction(module);
-             func != null;
+             func != null && LLVMIsDeclaration(func) == 0;
              func = LLVMGetNextFunction(func)) {
-
-            if (LLVMIsDeclaration(func) != 0) continue;
 
             // 获取函数中的所有基本块
             List<LLVMBasicBlockRef> blocks = new ArrayList<>();
@@ -133,12 +127,32 @@ public class IRToRISCVConverter {
 
             // 分析每个基本块的 def 和 use 集合
             for (LLVMBasicBlockRef bb : blocks) {
-                analyzeBBInstructions(bb, def.get(bb), use.get(bb));
+                for (LLVMValueRef inst = LLVMGetFirstInstruction(bb);
+                     inst != null;
+                     inst = LLVMGetNextInstruction(inst)) {
+
+                    // 记录定义
+                    String name = LLVMGetValueName(inst).getString();
+                    if (!name.isEmpty()) {
+                        def.get(bb).add(inst);
+                    }
+
+                    // 记录使用
+                    for (int i = 0; i < LLVMGetNumOperands(inst); i++) {
+                        LLVMValueRef operand = LLVMGetOperand(inst, i);
+                        if (LLVMIsAConstantInt(operand) == null &&
+                                LLVMIsAGlobalVariable(operand) == null &&
+                                !LLVMGetValueName(operand).getString().isEmpty() &&
+                                !def.get(bb).contains(operand)) {
+                            use.get(bb).add(operand);
+                        }
+                    }
+                }
             }
 
             // 迭代计算 in 和 out 集合，直到收敛
-            boolean changed = true;
-            while (changed) {
+            boolean changed;
+            do {
                 changed = false;
                 for (LLVMBasicBlockRef bb : blocks) {
                     Set<LLVMValueRef> oldIn = new HashSet<>(in.get(bb));
@@ -168,10 +182,31 @@ public class IRToRISCVConverter {
                         changed = true;
                     }
                 }
-            }
+            } while (changed);
 
-            // 根据计算出的 in 集合更新生命周期
-            updateLifetimes(blocks, in, def, use);
+            // 根据 in 集合更新生命周期
+            int line = 0;
+            for (LLVMBasicBlockRef bb : blocks) {
+                for (LLVMValueRef inst = LLVMGetFirstInstruction(bb);
+                     inst != null;
+                     inst = LLVMGetNextInstruction(inst)) {
+
+                    // 更新定义点
+                    if (def.get(bb).contains(inst)) {
+                        lifeMap.put(inst, new int[]{line, line});
+                    }
+
+                    // 更新使用点
+                    for (LLVMValueRef operand : in.get(bb)) {
+                        if (!lifeMap.containsKey(operand)) {
+                            lifeMap.put(operand, new int[]{line, line});
+                        }
+                        lifeMap.get(operand)[1] = line;
+                    }
+
+                    line++;
+                }
+            }
         }
     }
 
@@ -280,9 +315,10 @@ public class IRToRISCVConverter {
         }
     }
 
+
     private void allocateRegisters() {
         List<Map.Entry<LLVMValueRef, int[]>> intervals = new ArrayList<>(lifeMap.entrySet());
-        intervals.sort(Comparator.comparingInt(e -> e.getValue()[0]));
+        intervals.sort(Comparator.comparingInt(e -> e.getValue()[0])); // 按起始时间排序
 
         List<Map.Entry<LLVMValueRef, int[]>> active = new ArrayList<>();
         List<String> freeRegs = new ArrayList<>(registers);
@@ -296,41 +332,43 @@ public class IRToRISCVConverter {
                 if (activeInterval.getValue()[1] < interval.getValue()[0]) {
                     Location loc = addrMap.get(activeInterval.getKey());
                     if (loc instanceof RegisterLocation) {
-                        // 将释放的寄存器加回可用列表
-                        freeRegs.add(((RegisterLocation) loc).toString());
+                        freeRegs.add(((RegisterLocation) loc).toString()); // 回收寄存器
                     }
                     it.remove();
                 }
             }
 
-            if (active.size() == registers.size()) {
-                // 处理寄存器耗尽的情况
+            if (freeRegs.isEmpty()) {
+                // 寄存器耗尽，选择溢出变量
                 Map.Entry<LLVMValueRef, int[]> spillInterval =
                         Collections.max(active, Comparator.comparingInt(e -> e.getValue()[1]));
 
                 if (spillInterval.getValue()[1] > interval.getValue()[1]) {
                     // 溢出活跃区间最长的变量
-                    String reg = ((RegisterLocation)addrMap.get(spillInterval.getKey())).toString();
+                    String reg = ((RegisterLocation) addrMap.get(spillInterval.getKey())).toString();
                     addrMap.put(spillInterval.getKey(), new StackLocation(nextStackOffset));
                     addrMap.put(interval.getKey(), new RegisterLocation(reg));
                     nextStackOffset += 4;
                     active.remove(spillInterval);
                     active.add(interval);
                 } else {
-                    // 直接将新区间分配到栈上
+                    // 当前变量直接分配到栈上
                     addrMap.put(interval.getKey(), new StackLocation(nextStackOffset));
                     nextStackOffset += 4;
                 }
             } else {
-                // 分配新寄存器
+                // 分配空闲寄存器
                 String reg = freeRegs.remove(0);
                 addrMap.put(interval.getKey(), new RegisterLocation(reg));
                 active.add(interval);
             }
         }
 
-        stackSize = nextStackOffset;
+        stackSize = nextStackOffset; // 更新栈大小
     }
+
+
+
     private void handleFunction(LLVMValueRef func) {
         String name = LLVMGetValueName(func).getString();
         builder.declareGlobal(name);

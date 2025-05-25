@@ -1,28 +1,16 @@
+int global_var = 1;
+
+
+
 int main() {
-    int i = 0;
-    int j =0;
-    int sum = 0;
-    while (i < 3) {
-        while(j<3){
 
-       if(j == 2){break;}
-        sum  =  sum + 1;
-        j = j+1;
 
-        }
-        if(i == 2){
-            sum = sum + 7;
-        }else if(i == 2|| i == 3){
-            sum = sum - 12;
-        }else {
-            sum = sum*2+1;
-        }
-        if(sum > 0 ){
-        sum = sum*3;
-        }
-        sum = sum + i;
-        i = i+1;
-    }
+    int num = 1;
 
-    return sum;
+    int c = num;
+
+
+
+    return num * num + c;
+
 }

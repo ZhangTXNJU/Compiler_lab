@@ -76,12 +76,15 @@ public class Main {
 
          // 这里需要从前面的步骤中获取实际的Module对象
         //var moduleRef = mod.getRef();
-        try {
-            IRToRISCVConverter converter = new IRToRISCVConverter(moduleRef, output);
-            converter.convert();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+//        try {
+//            IRToRISCVConverter converter = new IRToRISCVConverter(moduleRef, output);
+//            converter.convert();
+//        } catch (IOException e) {
+//            e.printStackTrace();
+//        }
+
+        IROptimizer optimizer = new IROptimizer(moduleRef);
+        optimizer.optimize(output);
 
     }
 }

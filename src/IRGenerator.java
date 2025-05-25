@@ -809,7 +809,7 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         if (mod == null) {
             throw new IllegalStateException("Module is null.");
         }
-        System.out.println("Module asString: " + mod.getAsString());
+        System.out.println("Origin IR Module asString: " + mod.getAsString());
         System.out.println("Module ref: " + mod.getRef());
         mod.getGlobalVariable("g1");
         LLVMGetFirstGlobal(mod.getRef());
