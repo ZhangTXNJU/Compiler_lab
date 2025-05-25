@@ -15,6 +15,9 @@ public class IROptimizer {
     private final Map<LLVMValueRef, ConstantValue> constantValues = new HashMap<>();
     private final Queue<LLVMBasicBlockRef> workList = new LinkedList<>();
 
+    // 全局常量缓存
+    private final Map<LLVMValueRef, ConstantValue> globalConstants = new HashMap<>();
+
     // 常量值的表示
     private static class ConstantValue {
         public static final ConstantValue TOP = new ConstantValue(true, false, 0);
@@ -73,6 +76,67 @@ public class IROptimizer {
         LLVMInitializeNativeAsmParser();
         LLVMInitializeNativeTarget();
         this.module = moduleRef;
+
+        // 分析全局常量
+        analyzeGlobalConstants();
+    }
+
+    private void analyzeGlobalConstants() {
+        System.out.println("\n=== 分析全局常量 ===");
+        globalConstants.clear();
+
+        LLVMValueRef global = LLVMGetFirstGlobal(module);
+        while (global != null) {
+            String globalName = LLVMGetValueName(global).getString();
+
+            // 检查是否是常量全局变量
+            if (LLVMIsGlobalConstant(global) != 0) {
+                LLVMValueRef initializer = LLVMGetInitializer(global);
+                if (initializer != null && LLVMIsAConstantInt(initializer) != null) {
+                    long constValue = LLVMConstIntGetSExtValue(initializer);
+                    globalConstants.put(global, ConstantValue.createConstant(constValue));
+                    System.out.println("发现全局常量: " + globalName + " = " + constValue);
+                }
+            } else {
+                // 即使不是常量，如果有常量初始化器，也可以在某些情况下优化
+                LLVMValueRef initializer = LLVMGetInitializer(global);
+                if (initializer != null && LLVMIsAConstantInt(initializer) != null) {
+                    long constValue = LLVMConstIntGetSExtValue(initializer);
+                    // 检查全局变量是否在程序中被修改
+                    if (!isGlobalVariableModified(global)) {
+                        globalConstants.put(global, ConstantValue.createConstant(constValue));
+                        System.out.println("发现未修改的全局变量（可作为常量）: " + globalName + " = " + constValue);
+                    }
+                }
+            }
+
+            global = LLVMGetNextGlobal(global);
+        }
+
+        System.out.println("全局常量分析完成，发现 " + globalConstants.size() + " 个常量");
+    }
+
+    private boolean isGlobalVariableModified(LLVMValueRef global) {
+        // 简单的启发式：检查是否有store指令写入该全局变量
+        LLVMValueRef function = LLVMGetFirstFunction(module);
+        while (function != null) {
+            LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
+            while (block != null) {
+                LLVMValueRef inst = LLVMGetFirstInstruction(block);
+                while (inst != null) {
+                    if (LLVMGetInstructionOpcode(inst) == LLVMStore) {
+                        LLVMValueRef storePointer = LLVMGetOperand(inst, 1);
+                        if (pointersEqual(global, storePointer)) {
+                            return true; // 发现对该全局变量的写入
+                        }
+                    }
+                    inst = LLVMGetNextInstruction(inst);
+                }
+                block = LLVMGetNextBasicBlock(block);
+            }
+            function = LLVMGetNextFunction(function);
+        }
+        return false;
     }
 
     private void dumpCurrentIR(String message) {
@@ -272,6 +336,15 @@ public class IROptimizer {
     private ConstantValue evaluateLoad(LLVMValueRef loadInst) {
         LLVMValueRef pointer = LLVMGetOperand(loadInst, 0);
 
+        // 首先检查是否是加载全局常量
+        if (isGlobalValue(pointer)) {
+            ConstantValue globalConst = getGlobalConstantValue(pointer);
+            if (globalConst != null) {
+                System.out.println("    Load发现全局常量: " + LLVMGetValueName(pointer).getString() + " = " + globalConst);
+                return globalConst;
+            }
+        }
+
         // 在当前基本块中向前查找对应的store指令
         LLVMBasicBlockRef currentBlock = LLVMGetInstructionParent(loadInst);
         LLVMValueRef inst = LLVMGetFirstInstruction(currentBlock);
@@ -295,6 +368,15 @@ public class IROptimizer {
         }
 
         return result;
+    }
+
+    private boolean isGlobalValue(LLVMValueRef value) {
+        // 检查是否是全局变量
+        return LLVMIsAGlobalVariable(value) != null || LLVMIsAGlobalAlias(value) != null;
+    }
+
+    private ConstantValue getGlobalConstantValue(LLVMValueRef global) {
+        return globalConstants.get(global);
     }
 
     private ConstantValue mergeFromPredecessors(LLVMValueRef loadInst, LLVMValueRef pointer) {
@@ -360,10 +442,20 @@ public class IROptimizer {
     }
 
     private ConstantValue getValueConstant(LLVMValueRef value) {
+        // 首先检查是否是LLVM内置常量
         if (LLVMIsAConstantInt(value) != null) {
             return ConstantValue.createConstant(LLVMConstIntGetSExtValue(value));
         }
 
+        // 检查是否是全局常量
+        if (isGlobalValue(value)) {
+            ConstantValue globalConst = getGlobalConstantValue(value);
+            if (globalConst != null) {
+                return globalConst;
+            }
+        }
+
+        // 检查在常量传播分析中的值
         if (constantValues.containsKey(value)) {
             return constantValues.get(value);
         }
@@ -414,8 +506,15 @@ public class IROptimizer {
 
     private void dumpConstantValues() {
         System.out.println("\n--- 常量传播结果 ---");
+        System.out.println("全局常量:");
+        globalConstants.forEach((global, value) -> {
+            String globalName = LLVMGetValueName(global).getString();
+            System.out.println("  " + globalName + " = " + value);
+        });
+
+        System.out.println("局部常量:");
         constantValues.forEach((inst, value) -> {
-            System.out.println(getInstructionName(inst) + " = " + value);
+            System.out.println("  " + getInstructionName(inst) + " = " + value);
         });
     }
 
@@ -429,5 +528,6 @@ public class IROptimizer {
         blockPredecessors.clear();
         constantValues.clear();
         workList.clear();
+        // 注意：不清理globalConstants，因为它们在整个优化过程中都需要
     }
 }

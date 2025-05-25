@@ -1,15 +1,11 @@
 int global_var = 1;
 
-
-
 int main() {
 
-    int k = 5;
+    int k = 0;
     int num = 1;
 
     int c = num;
-
-
 
     return num * num + c + k;
 
