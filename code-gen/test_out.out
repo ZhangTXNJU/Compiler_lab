@@ -3,113 +3,32 @@ source_filename = "module"
 
 define i32 @main() {
 entry:
-  %FLAG_A = alloca i32, align 4
-  store i32 0, i32* %FLAG_A, align 4
-  %FLAG_B = alloca i32, align 4
-  store i32 5, i32* %FLAG_B, align 4
-  %FLAG_C = alloca i32, align 4
-  store i32 10, i32* %FLAG_C, align 4
-  %LOOP_COUNT = alloca i32, align 4
-  store i32 3, i32* %LOOP_COUNT, align 4
-  %result = alloca i32, align 4
-  %FLAG_B_val = load i32, i32* %FLAG_B, align 4
-  store i32 %FLAG_B_val, i32* %result, align 4
   %counter = alloca i32, align 4
   store i32 0, i32* %counter, align 4
   %temp = alloca i32, align 4
   store i32 0, i32* %temp, align 4
-  %FLAG_A_val = load i32, i32* %FLAG_A, align 4
-  %cond_ = icmp ne i32 %FLAG_A_val, 0
-  %cond_1 = zext i1 %cond_ to i32
-  %cond_2 = icmp ne i32 %cond_1, 0
-  br i1 %cond_2, label %if_true_, label %if_false_
-
-if_true_:                                         ; preds = %entry
-  %FLAG_C_val = load i32, i32* %FLAG_C, align 4
-  %tmp_ = mul i32 %FLAG_C_val, 2
-  store i32 %tmp_, i32* %temp, align 4
-  %result_val = load i32, i32* %result, align 4
-  %temp_val = load i32, i32* %temp, align 4
-  %tmp_3 = add i32 %result_val, %temp_val
-  store i32 %tmp_3, i32* %result, align 4
-  br label %if_next_
-
-if_next_:                                         ; preds = %if_next_8, %if_true_
+  store i32 5, i32* %temp, align 4
   br label %whileCond
 
-if_false_:                                        ; preds = %entry
-  %FLAG_B_val4 = load i32, i32* %FLAG_B, align 4
-  %LOOP_COUNT_val = load i32, i32* %LOOP_COUNT, align 4
-  %cmp_ = icmp sgt i32 %FLAG_B_val4, %LOOP_COUNT_val
-  %cond_5 = zext i1 %cmp_ to i32
-  %cond_6 = icmp ne i32 %cond_5, 0
-  br i1 %cond_6, label %if_true_7, label %if_next_8
-
-if_true_7:                                        ; preds = %if_false_
-  %result_val9 = load i32, i32* %result, align 4
-  %FLAG_B_val10 = load i32, i32* %FLAG_B, align 4
-  %tmp_11 = add i32 %result_val9, %FLAG_B_val10
-  store i32 %tmp_11, i32* %result, align 4
-  %FLAG_C_val12 = load i32, i32* %FLAG_C, align 4
-  %tmp_13 = sdiv i32 %FLAG_C_val12, 2
-  store i32 %tmp_13, i32* %temp, align 4
-  br label %if_next_8
-
-if_next_8:                                        ; preds = %if_true_7, %if_false_
-  br label %if_next_
-
-whileCond:                                        ; preds = %if_next_30, %if_next_
+whileCond:                                        ; preds = %whileBody, %entry
   %counter_val = load i32, i32* %counter, align 4
-  %LOOP_COUNT_val14 = load i32, i32* %LOOP_COUNT, align 4
-  %cmp_15 = icmp slt i32 %counter_val, %LOOP_COUNT_val14
+  %cmp_15 = icmp slt i32 %counter_val, 3
   %cond_16 = zext i1 %cmp_15 to i32
   %cond_17 = icmp ne i32 %cond_16, 0
   br i1 %cond_17, label %whileBody, label %whileNext
 
 whileBody:                                        ; preds = %whileCond
-  %FLAG_C_val18 = load i32, i32* %FLAG_C, align 4
-  %cond_19 = icmp ne i32 %FLAG_C_val18, 0
-  %cond_20 = zext i1 %cond_19 to i32
-  %cond_21 = icmp ne i32 %cond_20, 0
-  br i1 %cond_21, label %if_true_22, label %if_false_24
+  %0 = load i32, i32* %temp, align 4
+  %1 = add i32 %0, 10
+  store i32 %1, i32* %temp, align 4
+  %2 = load i32, i32* %counter, align 4
+  %3 = add i32 %2, 1
+  store i32 %3, i32* %counter, align 4
+  br label %whileCond
 
 whileNext:                                        ; preds = %whileCond
-  %unused_var = alloca i32, align 4
-  %FLAG_A_val35 = load i32, i32* %FLAG_A, align 4
-  %FLAG_C_val36 = load i32, i32* %FLAG_C, align 4
-  %tmp_37 = add i32 %FLAG_A_val35, %FLAG_C_val36
-  store i32 %tmp_37, i32* %unused_var, align 4
-  %result_val38 = load i32, i32* %result, align 4
   %temp_val39 = load i32, i32* %temp, align 4
-  %tmp_40 = add i32 %result_val38, %temp_val39
-  %LOOP_COUNT_val41 = load i32, i32* %LOOP_COUNT, align 4
-  %tmp_42 = add i32 %tmp_40, %LOOP_COUNT_val41
+  %tmp_40 = add i32 10, %temp_val39
+  %tmp_42 = add i32 %tmp_40, 3
   ret i32 %tmp_42
-
-if_true_22:                                       ; preds = %whileBody
-  %temp_val25 = load i32, i32* %temp, align 4
-  %FLAG_C_val26 = load i32, i32* %FLAG_C, align 4
-  %tmp_27 = add i32 %temp_val25, %FLAG_C_val26
-  store i32 %tmp_27, i32* %temp, align 4
-  br label %if_next_23
-
-if_next_23:                                       ; preds = %if_false_24, %if_true_22
-  br i1 false, label %if_true_29, label %if_next_30
-
-if_false_24:                                      ; preds = %whileBody
-  %counter_val28 = load i32, i32* %counter, align 4
-  store i32 %counter_val28, i32* %temp, align 4
-  br label %if_next_23
-
-if_true_29:                                       ; preds = %if_next_23
-  %result_val31 = load i32, i32* %result, align 4
-  %tmp_32 = add i32 %result_val31, 2
-  store i32 %tmp_32, i32* %result, align 4
-  br label %if_next_30
-
-if_next_30:                                       ; preds = %if_true_29, %if_next_23
-  %counter_val33 = load i32, i32* %counter, align 4
-  %tmp_34 = add i32 %counter_val33, 1
-  store i32 %tmp_34, i32* %counter, align 4
-  br label %whileCond
 }
