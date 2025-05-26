@@ -1300,19 +1300,9 @@ public class IROptimizer {
                         boolean onlyBrInstruction = isOnlyBrInstruction(block);
 
                         // 处理只有一条跳转指令的基本块
-                        if (onlyBrInstruction && !blocksEqual(block, LLVMGetFirstBasicBlock(function))) {
-//                            String blockName = getBlockName(block);  // 先获取名称
-//                            // 更新所有跳转到当前块的指令
-//                            updateJumpsToBlock(block, targetBlock);
-//                            // 删除当前块
-//                            LLVMInstructionEraseFromParent(terminator);
-//                            LLVMDeleteBasicBlock(block);
-//                            changed = true;
-//                            System.out.println("删除只含跳转的基本块: " + blockName);  // 使用之前保存的名称
-//                            break;
-                        }
+
                         // 处理目标块只有一个前驱的情况
-                        else if (predecessors.containsKey(targetBlock) &&
+                        if (predecessors.containsKey(targetBlock) &&
                                 predecessors.get(targetBlock).size() == 1 &&
                                 !blocksEqual(targetBlock, block)) {
                             // 删除跳转指令
@@ -1336,6 +1326,16 @@ public class IROptimizer {
                             changed = true;
 
                             System.out.println("合并单前驱基本块: " + getBlockName(block) + " <- " + getBlockName(targetBlock));
+                            break;
+                        }else if (onlyBrInstruction && !blocksEqual(block, LLVMGetFirstBasicBlock(function))) {
+                            String blockName = getBlockName(block);  // 先获取名称
+                            // 更新所有跳转到当前块的指令
+                            updateJumpsToBlock(block, targetBlock);
+                            // 删除当前块
+                            LLVMInstructionEraseFromParent(terminator);
+                            LLVMDeleteBasicBlock(block);
+                            changed = true;
+                            System.out.println("删除只含跳转的基本块: " + blockName);  // 使用之前保存的名称
                             break;
                         }
                     }
