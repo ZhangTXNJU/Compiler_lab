@@ -2,6 +2,7 @@ import org.bytedeco.llvm.LLVM.*;
 import java.nio.ByteBuffer;
 import java.util.*;
 import static org.bytedeco.llvm.global.LLVM.*;
+import org.bytedeco.javacpp.BytePointer;
 
 public class IROptimizer {
     private final LLVMModuleRef module;
@@ -23,6 +24,8 @@ public class IROptimizer {
     private final Map<LLVMValueRef, Integer> variableDefCount = new HashMap<>();
     private final Map<LLVMValueRef, Integer> variableUseCount = new HashMap<>();
     private final Set<LLVMValueRef> allVariables = new HashSet<>();
+
+    private String lastIRString = null;
 
     // 常量值的表示
     private static class ConstantValue {
@@ -71,6 +74,27 @@ public class IROptimizer {
                 default: return "UNKNOWN";
             }
         }
+    }
+
+    private boolean checkIRChanged() {
+        //判断IR是否发生变化
+        String currentIR = LLVMPrintModuleToString(module).getString();
+
+        if (lastIRString == null) {
+            lastIRString = currentIR;
+            return true;
+        }
+
+        boolean changed = !currentIR.equals(lastIRString);
+        lastIRString = currentIR;
+
+        if (changed) {
+            System.out.println("检测到IR发生变化");
+        } else {
+            System.out.println("IR未发生变化，优化已达到不动点");
+        }
+
+        return changed;
     }
 
     public IROptimizer(LLVMModuleRef moduleRef) {
@@ -142,11 +166,25 @@ public class IROptimizer {
         System.out.println("\n=== 开始IR优化 ===");
         dumpCurrentIR("Initial IR");
 
-        // 执行常量传播优化
-        constantPropagationPass();
+        boolean changed;
+        do {
+            changed = false;
 
-        // 执行未使用变量消除
-        unusedVariableEliminationPass();
+            // 执行常量传播优化
+            constantPropagationPass();
+
+            // 执行死代码消除
+            if (module != null && !module.isNull()) {
+                deadCodeEliminationPass();
+            }
+
+            // 执行未使用变量消除
+            unusedVariableEliminationPass();
+
+            // 检查IR是否发生变化
+            changed = checkIRChanged();
+
+        } while (changed);
 
         // 保存优化后的IR
         LLVMPrintModuleToFile(module, outputPath, (ByteBuffer) null);
@@ -549,41 +587,6 @@ public class IROptimizer {
         removeUnusedVariables(unusedVars);
     }
 
-//    private void analyzeVariableUsage(LLVMValueRef function) {
-//        System.out.println("\n--- 分析变量使用情况 ---");
-//        variableDefCount.clear();
-//        variableUseCount.clear();
-//
-//        LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
-//        while (block != null) {
-//            LLVMValueRef inst = LLVMGetFirstInstruction(block);
-//            while (inst != null) {
-//                // 统计定义
-//                if (LLVMGetInstructionOpcode(inst) == LLVMAlloca) {
-//                    variableDefCount.put(inst, variableDefCount.getOrDefault(inst, 0) + 1);
-//                }
-//
-//                // 统计使用
-//                int numOperands = LLVMGetNumOperands(inst);
-//                for (int i = 0; i < numOperands; i++) {
-//                    LLVMValueRef operand = LLVMGetOperand(inst, i);
-//                    if (LLVMGetInstructionOpcode(operand) == LLVMAlloca) {
-//                        variableUseCount.put(operand, variableUseCount.getOrDefault(operand, 0) + 1);
-//                    }
-//                }
-//
-//                inst = LLVMGetNextInstruction(inst);
-//            }
-//            block = LLVMGetNextBasicBlock(block);
-//        }
-//
-//        System.out.println("变量使用分析完成");
-//        variableDefCount.forEach((var, count) -> {
-//            String varName = getInstructionName(var);
-//            int useCount = variableUseCount.getOrDefault(var, 0);
-//            System.out.println("  " + varName + " 定义:" + count + " 使用:" + useCount);
-//        });
-//    }
 
     private void analyzeVariableUsage(LLVMValueRef function) {
         System.out.println("\n--- 分析变量使用情况 ---");
@@ -735,4 +738,256 @@ public class IROptimizer {
         variableUseCount.clear();
         allVariables.clear();
     }
+
+    private void deadCodeEliminationPass() {
+        System.out.println("\n=== 执行死代码消除 ===");
+        boolean changed;
+        do {
+            changed = false;
+            LLVMValueRef function = LLVMGetFirstFunction(module);
+            while (function != null) {
+                if (LLVMGetFirstBasicBlock(function) != null) {
+                    changed |= eliminateDeadCode(function);
+                }
+                function = LLVMGetNextFunction(function);
+            }
+        } while (changed);
+
+        dumpCurrentIR("After Dead Code Elimination");
+    }
+
+    private boolean eliminateDeadCode(LLVMValueRef function) {
+        boolean changed = false;
+
+        // 构建基本块级CFG
+        Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors = new HashMap<>();
+        Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors = new HashMap<>();
+        buildCFG(function, predecessors, successors);
+
+        // 处理条件分支
+        changed |= handleConstantConditions(function, predecessors, successors);
+
+        // 删除不可达基本块
+        changed |= removeUnreachableBlocks(function, predecessors);
+
+        // 合并冗余跳转
+        changed |= mergeRedundantJumps(function, predecessors, successors);
+
+        return changed;
+    }
+
+    private void buildCFG(LLVMValueRef function,
+                          Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors,
+                          Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors) {
+        LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
+        while (block != null) {
+            predecessors.put(block, new HashSet<>());
+            successors.put(block, new HashSet<>());
+            block = LLVMGetNextBasicBlock(block);
+        }
+
+        block = LLVMGetFirstBasicBlock(function);
+        while (block != null) {
+            LLVMValueRef terminator = LLVMGetBasicBlockTerminator(block);
+            if (terminator != null) {
+                int numSuccessors = LLVMGetNumSuccessors(terminator);
+                for (int i = 0; i < numSuccessors; i++) {
+                    LLVMBasicBlockRef succ = LLVMGetSuccessor(terminator, i);
+                    successors.get(block).add(succ);
+                    predecessors.get(succ).add(block);
+                }
+            }
+            block = LLVMGetNextBasicBlock(block);
+        }
+    }
+
+    private boolean handleConstantConditions(LLVMValueRef function,
+                                             Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors,
+                                             Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors) {
+        boolean changed = false;
+        List<LLVMValueRef> toUpdate = new ArrayList<>();
+
+        LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
+        while (block != null) {
+            LLVMValueRef terminator = LLVMGetBasicBlockTerminator(block);
+            if (terminator != null && LLVMGetInstructionOpcode(terminator) == LLVMBr) {
+                if (LLVMCountIncoming(terminator) == 1) {
+                    LLVMValueRef condition = LLVMGetCondition(terminator);
+                    if (LLVMIsAConstantInt(condition) != null) {
+                        toUpdate.add(terminator);
+                        changed = true;
+                    }
+                }
+            }
+            block = LLVMGetNextBasicBlock(block);
+        }
+
+        // 更新跳转指令
+        for (LLVMValueRef terminator : toUpdate) {
+            LLVMValueRef condition = LLVMGetCondition(terminator);
+            boolean condValue = LLVMConstIntGetSExtValue(condition) != 0;
+            LLVMBasicBlockRef targetBlock = LLVMGetSuccessor(terminator, condValue ? 0 : 1);
+            LLVMBuildBr(LLVMCreateBuilderInContext(LLVMGetModuleContext(module)), targetBlock);
+        }
+
+        return changed;
+    }
+
+    private boolean removeUnreachableBlocks(LLVMValueRef function,
+                                            Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors) {
+        boolean changed = false;
+        Set<LLVMBasicBlockRef> reachableBlocks = new HashSet<>();
+
+        // 从入口块开始进行可达性分析
+        LLVMBasicBlockRef entryBlock = LLVMGetFirstBasicBlock(function);
+        if (entryBlock != null) {
+            // 使用DFS标记所有可达块
+            markReachableBlocks(entryBlock, reachableBlocks);
+
+            // 收集并删除不可达块
+            LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
+            List<LLVMBasicBlockRef> unreachableBlocks = new ArrayList<>();
+
+            while (block != null) {
+                LLVMBasicBlockRef nextBlock = LLVMGetNextBasicBlock(block);
+                if (!reachableBlocks.contains(block)) {
+                    unreachableBlocks.add(block);
+                    changed = true;
+                }
+                block = nextBlock;
+            }
+
+            // 删除不可达块
+            for (LLVMBasicBlockRef unreachable : unreachableBlocks) {
+                System.out.println("删除不可达基本块: " + getBlockName(unreachable));
+                LLVMDeleteBasicBlock(unreachable);
+            }
+        }
+
+        return changed;
+    }
+
+    private void markReachableBlocks(LLVMBasicBlockRef block, Set<LLVMBasicBlockRef> reachableBlocks) {
+        if (reachableBlocks.contains(block)) {
+            return;
+        }
+
+        reachableBlocks.add(block);
+
+        // 递归标记所有后继块
+        LLVMValueRef terminator = LLVMGetBasicBlockTerminator(block);
+        if (terminator != null) {
+            int numSuccessors = LLVMGetNumSuccessors(terminator);
+            for (int i = 0; i < numSuccessors; i++) {
+                LLVMBasicBlockRef successor = LLVMGetSuccessor(terminator, i);
+                markReachableBlocks(successor, reachableBlocks);
+            }
+        }
+    }
+
+    // 添加新方法用于比较基本块
+    private boolean blocksEqual(LLVMBasicBlockRef block1, LLVMBasicBlockRef block2) {
+        return block1.address() == block2.address();
+    }
+
+    private boolean mergeRedundantJumps(LLVMValueRef function,
+                                        Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors,
+                                        Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors) {
+        boolean changed = false;
+        List<LLVMBasicBlockRef> toMerge = new ArrayList<>();
+
+        LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
+        while (block != null) {
+            LLVMValueRef terminator = LLVMGetBasicBlockTerminator(block);
+
+            if (terminator != null &&
+                    LLVMGetInstructionOpcode(terminator) == LLVMBr &&
+                    LLVMGetNumOperands(terminator) == 1) {
+
+                LLVMBasicBlockRef targetBlock = LLVMGetSuccessor(terminator, 0);
+
+                if (predecessors.get(targetBlock).size() == 1 &&
+                        !blocksEqual(block, targetBlock)) {
+                    toMerge.add(block);
+                    changed = true;
+                }
+            }
+            block = LLVMGetNextBasicBlock(block);
+        }
+
+        // 合并基本块
+        for (LLVMBasicBlockRef source : toMerge) {
+            LLVMValueRef terminator = LLVMGetBasicBlockTerminator(source);
+            LLVMBasicBlockRef target = LLVMGetSuccessor(terminator, 0);
+
+            // 移除跳转指令
+            LLVMInstructionEraseFromParent(terminator);
+
+            // 将目标块的指令移动到源块
+            LLVMBuilderRef builder = LLVMCreateBuilder();
+            LLVMPositionBuilderAtEnd(builder, source);
+
+            LLVMValueRef inst = LLVMGetFirstInstruction(target);
+            while (inst != null) {
+                LLVMValueRef nextInst = LLVMGetNextInstruction(inst);
+                LLVMInstructionRemoveFromParent(inst);
+                LLVMInsertIntoBuilder(builder, inst);
+                inst = nextInst;
+            }
+
+            // 删除目标块
+            System.out.println("合并冗余跳转: " + getBlockName(source) + " -> " + getBlockName(target));
+            LLVMDeleteBasicBlock(target);
+
+            LLVMDisposeBuilder(builder);
+        }
+
+        return changed;
+    }
+
+    private String getBlockName(LLVMBasicBlockRef block) {
+        // 尝试获取基本块的第一条指令
+        LLVMValueRef firstInst = LLVMGetFirstInstruction(block);
+        if (firstInst != null) {
+            return LLVMPrintValueToString(firstInst).getString();
+        }
+        // 如果没有指令，返回地址
+        return "Block@" + block.address();
+    }
+
+    private boolean isConstant(Value value) {
+        if (value == null) {
+            return false;
+        }
+        try {
+            return LLVM.LLVMIsAConstantInt(value) != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private Long getConstantValue(Value value) {
+        if (!isConstant(value)) {
+            return null;
+        }
+        try {
+            return LLVM.LLVMConstIntGetSExtValue(value);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void replaceConstant(Value oldValue, long constValue, IRBuilder builder) {
+        if (oldValue == null || builder == null) {
+            return;
+        }
+        try {
+            Value constInt = LLVM.LLVMConstInt(LLVM.LLVMTypeOf(oldValue), constValue, 0);
+            LLVM.LLVMReplaceAllUsesWith(oldValue, constInt);
+        } catch (Exception e) {
+            // 记录错误但继续执行
+            System.err.println("Failed to replace constant: " + e.getMessage());
+        }
+    }
+
 }
