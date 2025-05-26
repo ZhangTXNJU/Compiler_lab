@@ -1,0 +1,32 @@
+; ModuleID = 'module'
+source_filename = "module"
+
+define i32 @main() {
+mainEntry:
+  %counter = alloca i32, align 4
+  store i32 0, i32* %counter, align 4
+  %temp = alloca i32, align 4
+  store i32 0, i32* %temp, align 4
+  store i32 5, i32* %temp, align 4
+  br label %WhileCond
+
+WhileCond:                                        ; preds = %WhileLoop, %mainEntry
+  %AccessLoad13 = load i32, i32* %counter, align 4
+  %LT = icmp slt i32 %AccessLoad13, 3
+  br i1 %LT, label %WhileLoop, label %WhileMerge
+
+WhileLoop:                                        ; preds = %WhileCond
+  %0 = load i32, i32* %temp, align 4
+  %1 = add i32 %0, 10
+  store i32 %1, i32* %temp, align 4
+  %2 = load i32, i32* %counter, align 4
+  %3 = add i32 %2, 1
+  store i32 %3, i32* %counter, align 4
+  br label %WhileCond
+
+WhileMerge:                                       ; preds = %WhileCond
+  %AccessLoad34 = load i32, i32* %temp, align 4
+  %Add35 = add i32 10, %AccessLoad34
+  %Add37 = add i32 %Add35, 3
+  ret i32 %Add37
+}
