@@ -105,6 +105,7 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         return value;
     }
 
+
     @Override
     public Value visitConstInitVal(SysYParser.ConstInitValContext ctx) {
         printDebugInfo(ctx);
