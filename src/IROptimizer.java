@@ -1379,103 +1379,165 @@ public class IROptimizer {
     }
 
 
-    private boolean mergeUnconditionalJumpBlocks(LLVMValueRef function) {
-        System.out.println("\n--- 合并无条件跳转基本块 ---");
-        boolean changed = false;
-        LLVMBuilderRef builder = LLVMCreateBuilderInContext(LLVMGetModuleContext(module));
-
-        try {
-            // 构建CFG
-            Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors = new HashMap<>();
-            Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors = new HashMap<>();
-
-            do {
-                changed = false;
-                // 重新构建CFG
-                predecessors.clear();
-                successors.clear();
-                buildCFG(function, predecessors, successors);
-
-                LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
-                while (block != null && !block.isNull()) {
-                    LLVMValueRef terminator = LLVMGetBasicBlockTerminator(block);
-
-                    // 检查是否是无条件跳转
-                    if (terminator != null && !terminator.isNull() &&
-                            LLVMGetInstructionOpcode(terminator) == LLVMBr &&
-                            LLVMGetNumOperands(terminator) == 1) {
-
-                        LLVMBasicBlockRef targetBlock = LLVMValueAsBasicBlock(LLVMGetOperand(terminator, 0));
-
-                        // 检查块内是否只有一条跳转指令
-                        boolean onlyBrInstruction = isOnlyBrInstruction(block);
-
-                        // 处理只有一条跳转指令的基本块
-                        if (onlyBrInstruction && !blocksEqual(block, LLVMGetFirstBasicBlock(function))) {
-//                            String blockName = getBlockName(block);  // 先获取名称
-//                            // 更新所有跳转到当前块的指令
-//                            updateJumpsToBlock(block, targetBlock);
-//                            // 删除当前块
+//    private boolean mergeUnconditionalJumpBlocks(LLVMValueRef function) {
+//        System.out.println("\n--- 合并无条件跳转基本块 ---");
+//        boolean changed = false;
+//        LLVMBuilderRef builder = LLVMCreateBuilderInContext(LLVMGetModuleContext(module));
+//
+//        try {
+//            // 构建CFG
+//            Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors = new HashMap<>();
+//            Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors = new HashMap<>();
+//
+//            do {
+//                changed = false;
+//                // 重新构建CFG
+//                predecessors.clear();
+//                successors.clear();
+//                buildCFG(function, predecessors, successors);
+//
+//                LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
+//                while (block != null && !block.isNull()) {
+//                    LLVMValueRef terminator = LLVMGetBasicBlockTerminator(block);
+//
+//                    // 检查是否是无条件跳转
+//                    if (terminator != null && !terminator.isNull() &&
+//                            LLVMGetInstructionOpcode(terminator) == LLVMBr &&
+//                            LLVMGetNumOperands(terminator) == 1) {
+//
+//                        LLVMBasicBlockRef targetBlock = LLVMValueAsBasicBlock(LLVMGetOperand(terminator, 0));
+//
+//                        // 检查块内是否只有一条跳转指令
+//                        boolean onlyBrInstruction = isOnlyBrInstruction(block);
+//
+//                        // 处理只有一条跳转指令的基本块
+//                        if (onlyBrInstruction && !blocksEqual(block, LLVMGetFirstBasicBlock(function))) {
+////                            String blockName = getBlockName(block);  // 先获取名称
+////                            // 更新所有跳转到当前块的指令
+////                            updateJumpsToBlock(block, targetBlock);
+////                            // 删除当前块
+////                            LLVMInstructionEraseFromParent(terminator);
+////                            LLVMDeleteBasicBlock(block);
+////                            changed = true;
+////                            System.out.println("删除只含跳转的基本块: " + blockName);  // 使用之前保存的名称
+////                            break;
+//                        }
+//                        // 处理目标块只有一个前驱的情况
+//                        // 处理目标块只有一个前驱的情况
+//                        else if (predecessors.containsKey(targetBlock) &&
+//                                predecessors.get(targetBlock).size() == 1 &&
+//                                !blocksEqual(targetBlock, block)) {
+//
+//                            String blockName = getBlockName(targetBlock);  // 保存目标块名称用于日志
+//
+//                            // 删除跳转指令
 //                            LLVMInstructionEraseFromParent(terminator);
-//                            LLVMDeleteBasicBlock(block);
+//
+//                            // 移动目标块的指令到当前块末尾
+//                            LLVMPositionBuilderAtEnd(builder, block);
+//                            LLVMValueRef inst = LLVMGetFirstInstruction(targetBlock);
+//                            List<LLVMValueRef> instructionsToMove = new ArrayList<>();
+//
+//                            // 先收集所有指令
+//                            while (inst != null && !inst.isNull()) {
+//                                instructionsToMove.add(inst);
+//                                inst = LLVMGetNextInstruction(inst);
+//                            }
+//
+//                            // 移动收集到的指令
+//                            for (LLVMValueRef instruction : instructionsToMove) {
+//                                LLVMInstructionRemoveFromParent(instruction);
+//                                LLVMInsertIntoBuilder(builder, instruction);
+//                            }
+//
+//                            // 更新所有引用目标块的PHI节点
+//                            updatePhiNodesForMerge(targetBlock, block);
+//
+//                            // 更新跳转到目标块的指令
+//                            updateJumpsToBlock(targetBlock, block);
+//
+//                            // 删除目标块
+//                            LLVMDeleteBasicBlock(targetBlock);
+//
 //                            changed = true;
-//                            System.out.println("删除只含跳转的基本块: " + blockName);  // 使用之前保存的名称
+//                            System.out.println("合并基本块: " + blockName + " -> " + getBlockName(block));
 //                            break;
-                        }
-                        // 处理目标块只有一个前驱的情况
-                        // 处理目标块只有一个前驱的情况
-                        else if (predecessors.containsKey(targetBlock) &&
-                                predecessors.get(targetBlock).size() == 1 &&
-                                !blocksEqual(targetBlock, block)) {
+//                        }
+//                    }
+//                    block = LLVMGetNextBasicBlock(block);
+//                }
+//            } while (changed);
+//
+//        } catch (Exception e) {
+//            System.err.println("合并无条件跳转基本块时出错: " + e.getMessage());
+//        } finally {
+//            LLVMDisposeBuilder(builder);
+//        }
+//
+//        return changed;
+//    }
 
-                            String blockName = getBlockName(targetBlock);  // 保存目标块名称用于日志
 
-                            // 删除跳转指令
-                            LLVMInstructionEraseFromParent(terminator);
+private boolean mergeUnconditionalJumpBlocks(LLVMValueRef function) {
+    boolean changed = false;
+    LLVMBuilderRef builder = LLVMCreateBuilderInContext(LLVMGetModuleContext(module));
 
-                            // 移动目标块的指令到当前块末尾
-                            LLVMPositionBuilderAtEnd(builder, block);
-                            LLVMValueRef inst = LLVMGetFirstInstruction(targetBlock);
-                            List<LLVMValueRef> instructionsToMove = new ArrayList<>();
+    try {
+        // 构建CFG
+        Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors = new HashMap<>();
+        Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors = new HashMap<>();
+        buildCFG(function, predecessors, successors);
 
-                            // 先收集所有指令
-                            while (inst != null && !inst.isNull()) {
-                                instructionsToMove.add(inst);
-                                inst = LLVMGetNextInstruction(inst);
-                            }
+        // 遍历所有基本块
+        LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
+        while (block != null) {
+            LLVMBasicBlockRef nextBlock = LLVMGetNextBasicBlock(block);
 
-                            // 移动收集到的指令
-                            for (LLVMValueRef instruction : instructionsToMove) {
-                                LLVMInstructionRemoveFromParent(instruction);
-                                LLVMInsertIntoBuilder(builder, instruction);
-                            }
+            // 获取终结指令
+            LLVMValueRef terminator = LLVMGetBasicBlockTerminator(block);
+            if (terminator != null &&
+                    LLVMGetInstructionOpcode(terminator) == LLVMBr &&
+                    LLVMGetNumSuccessors(terminator) == 1) {
 
-                            // 更新所有引用目标块的PHI节点
-                            updatePhiNodesForMerge(targetBlock, block);
+                // 获取目标块
+                LLVMBasicBlockRef target = LLVMGetSuccessor(terminator, 0);
 
-                            // 更新跳转到目标块的指令
-                            updateJumpsToBlock(targetBlock, block);
+                // 检查目标块是否只有一个前驱且不是自身
+                if (target != null &&
+                        predecessors.get(target).size() == 1 &&
+                        !blocksEqual(block, target)) {
 
-                            // 删除目标块
-                            LLVMDeleteBasicBlock(targetBlock);
+                    // 删除跳转指令
+                    LLVMInstructionEraseFromParent(terminator);
 
-                            changed = true;
-                            System.out.println("合并基本块: " + blockName + " -> " + getBlockName(block));
-                            break;
-                        }
+                    // 移动target块中的所有指令到当前块末尾
+                    LLVMPositionBuilderAtEnd(builder, block);
+                    LLVMValueRef inst = LLVMGetFirstInstruction(target);
+                    while (inst != null) {
+                        LLVMValueRef nextInst = LLVMGetNextInstruction(inst);
+                        LLVMInstructionRemoveFromParent(inst);
+                        LLVMInsertIntoBuilder(builder, inst);
+                        inst = nextInst;
                     }
-                    block = LLVMGetNextBasicBlock(block);
-                }
-            } while (changed);
 
-        } catch (Exception e) {
-            System.err.println("合并无条件跳转基本块时出错: " + e.getMessage());
-        } finally {
-            LLVMDisposeBuilder(builder);
+                    // 删除目标块
+                    System.out.println("合并基本块: " + getBlockName(block) + " <- " + getBlockName(target));
+                    LLVMDeleteBasicBlock(target);
+                    changed = true;
+
+                    // 更新CFG
+                    buildCFG(function, predecessors, successors);
+                }
+            }
+            block = nextBlock;
         }
 
-        return changed;
+    } finally {
+        LLVMDisposeBuilder(builder);
     }
+
+    return changed;
+}
 
     //辅助函数
     private boolean isOnlyBrInstruction(LLVMBasicBlockRef block) {
