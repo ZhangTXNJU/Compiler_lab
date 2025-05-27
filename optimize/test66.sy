@@ -1,0 +1,15 @@
+int z1 = 10;
+
+int main(){
+int y1 = z1/2;
+int max = 5;
+int i = 0;
+int count = i;
+while(i<max){
+int x1 = y1 *4;
+i = i + 1;
+count = count + x1;
+}
+return count;
+
+}

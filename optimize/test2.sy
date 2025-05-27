@@ -1,9 +1,29 @@
+int global_var = 1;
+
+
+
 int main() {
+
+    int num = 1;
+
+    int c = num;
+
     int i = 0;
-    if (i) {
-        i = 20;
+
+    if (i > c) {
+
+        num = num + 1;
+
+        i = i + 1;
+
     } else {
-        i = 10;
+
+        num = num + 1;
+
+        i = i + 1;
+
     }
-    return i;
+
+    return num * num + c;
+
 }
