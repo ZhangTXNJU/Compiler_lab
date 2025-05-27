@@ -872,6 +872,7 @@ public class IROptimizer {
             return false;
         }
     }
+
 //
 //    private void buildCFG(LLVMValueRef function,
 //                          Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors,
@@ -942,6 +943,7 @@ public class IROptimizer {
 
         // 3. 打印调试信息
         System.out.println("\n基本块级CFG构建完成:");
+        dumpCurrentIR("当前的IR如下：");
         block = LLVMGetFirstBasicBlock(function);
         while (block != null && !block.isNull()) {
             System.out.println("Block " + getBlockName(block) + ":");
@@ -963,17 +965,6 @@ public class IROptimizer {
         return sb.toString();
     }
 
-    // 获取基本块名称
-//    private String getBlockName(LLVMBasicBlockRef block) {
-//        LLVMValueRef blockVal = LLVMBasicBlockAsValue(block);
-//        if (blockVal != null && !blockVal.isNull()) {
-//            BytePointer namePtr = LLVMGetValueName(blockVal);
-//            if (namePtr != null) {
-//                return namePtr.getString();
-//            }
-//        }
-//        return "unknown";
-//    }
 
 
     private boolean handleConstantConditions(LLVMValueRef function,
@@ -1030,7 +1021,8 @@ public class IROptimizer {
                                             Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors) {
         boolean changed = false;
         Set<LLVMBasicBlockRef> reachableBlocks = new HashSet<>();
-
+        System.out.println("========执行removeUnreachableBlocks=========");
+        dumpCurrentIR("removeUnreachableBlocks执行前的IR");
         // 从入口块开始进行可达性分析
         LLVMBasicBlockRef entryBlock = LLVMGetFirstBasicBlock(function);
         if (entryBlock != null) {
@@ -1058,42 +1050,55 @@ public class IROptimizer {
             }
         }
 
+        dumpCurrentIR("removeUnreachableBlocks执行后的IR");
+
         return changed;
     }
 
+
     // 新增:判断基本块是否确定不可达
     private boolean isDefinitelyUnreachable(LLVMBasicBlockRef block) {
-        // 遍历所有前驱块
-        for (LLVMBasicBlockRef pred = LLVMGetFirstBasicBlock(LLVMGetBasicBlockParent(block));
-             pred != null;
-             pred = LLVMGetNextBasicBlock(pred)) {
+        // 检查是否有任何前驱块能够到达当前块
+        LLVMValueRef function = LLVMGetBasicBlockParent(block);
+        LLVMBasicBlockRef currentBlock = LLVMGetFirstBasicBlock(function);
 
-            LLVMValueRef terminator = LLVMGetBasicBlockTerminator(pred);
-            if (terminator == null) continue;
+        while (currentBlock != null) {
+            if (!blocksEqual(currentBlock, block)) {
+                LLVMValueRef terminator = LLVMGetBasicBlockTerminator(currentBlock);
+                if (terminator != null && LLVMGetInstructionOpcode(terminator) == LLVMBr) {
 
-            if (LLVMGetInstructionOpcode(terminator) == LLVMBr) {
-                // 获取分支条件值
-                LLVMValueRef condition = LLVMGetOperand(terminator, 0);
-                // 如果条件是常量，检查目标块是否可达
-                if (LLVMIsAConstantInt(condition) != null) {
-                    long condValue = LLVMConstIntGetSExtValue(condition);
-                    LLVMBasicBlockRef targetBlock = condValue != 0 ?
-                            LLVMGetSuccessor(terminator, 0) :
-                            LLVMGetSuccessor(terminator, 1);
-                    if (block.equals(targetBlock)) {
-                        return false;
-                    }
-                } else {
-                    // 如果条件不是常量，两个分支都可能可达
-                    for (int i = 0; i < LLVMGetNumSuccessors(terminator); i++) {
-                        if (block.equals(LLVMGetSuccessor(terminator, i))) {
-                            return false;
+                    // 检查是否有分支指向当前块
+                    int numSuccessors = LLVMGetNumSuccessors(terminator);
+                    for (int i = 0; i < numSuccessors; i++) {
+                        LLVMBasicBlockRef successor = LLVMGetSuccessor(terminator, i);
+                        if (blocksEqual(successor, block)) {
+                            // 如果是条件分支且条件不是常量，则块是可达的
+                            if (numSuccessors > 1) {
+                                LLVMValueRef condition = LLVMGetOperand(terminator, 0);
+                                if (LLVMIsAConstantInt(condition) == null) {
+                                    return false; // 条件不是常量，两个分支都可能可达
+                                }
+                                // 如果是常量条件，检查是否指向当前块
+                                long condValue = LLVMConstIntGetSExtValue(condition);
+                                if ((condValue != 0 && i == 0) || (condValue == 0 && i == 1)) {
+                                    return false; // 常量条件指向当前块
+                                }
+                            } else {
+                                return false; // 无条件分支指向当前块
+                            }
                         }
                     }
                 }
             }
+            currentBlock = LLVMGetNextBasicBlock(currentBlock);
         }
-        return true;
+
+        // 检查是否为函数入口块
+        if (blocksEqual(block, LLVMGetFirstBasicBlock(function))) {
+            return false; // 入口块总是可达的
+        }
+
+        return true; // 没有找到任何到达当前块的路径
     }
 
 
@@ -1233,23 +1238,7 @@ public class IROptimizer {
         }
     }
 
-//    private void markReachableBlocks(LLVMBasicBlockRef block, Set<LLVMBasicBlockRef> reachableBlocks) {
-//        if (reachableBlocks.contains(block)) {
-//            return;
-//        }
-//
-//        reachableBlocks.add(block);
-//
-//        // 递归标记所有后继块
-//        LLVMValueRef terminator = LLVMGetBasicBlockTerminator(block);
-//        if (terminator != null) {
-//            int numSuccessors = LLVMGetNumSuccessors(terminator);
-//            for (int i = 0; i < numSuccessors; i++) {
-//                LLVMBasicBlockRef successor = LLVMGetSuccessor(terminator, i);
-//                markReachableBlocks(successor, reachableBlocks);
-//            }
-//        }
-//    }
+
 
     private void markReachableBlocks(LLVMBasicBlockRef block, Set<LLVMBasicBlockRef> reachableBlocks) {
         if (reachableBlocks.contains(block)) {
@@ -1325,35 +1314,36 @@ public class IROptimizer {
                 }
 
                 // 2. 检查当前块是否只有一条ret指令
-                LLVMValueRef firstInst = LLVMGetFirstInstruction(block);
-                if (firstInst != null &&
-                        LLVMGetInstructionOpcode(firstInst) == LLVMRet &&
-                        LLVMGetNextInstruction(firstInst) == null) {
-
-                    // 如果有多个前驱，将ret指令复制到每个前驱块
-                    for (LLVMBasicBlockRef pred : predecessors.get(block)) {
-                        LLVMValueRef predTerminator = LLVMGetBasicBlockTerminator(pred);
-                        if (predTerminator != null &&
-                                LLVMGetInstructionOpcode(predTerminator) == LLVMBr) {
-
-                            // 克隆ret指令到前驱块
-                            LLVMPositionBuilderBefore(builder, predTerminator);
-                            LLVMValueRef clonedRet;
-                            if (LLVMGetNumOperands(firstInst) > 0) {
-                                clonedRet = LLVMBuildRet(builder, LLVMGetOperand(firstInst, 0));
-                            } else {
-                                clonedRet = LLVMBuildRetVoid(builder);
-                            }
-                            LLVMInstructionEraseFromParent(predTerminator);
-                            changed = true;
-                        }
-                    }
-
-                    // 如果ret指令已被复制到所有前驱，且当前块不是入口块，则可以删除当前块
-                    if (!blocksEqual(block, LLVMGetFirstBasicBlock(function))) {
-                        LLVMDeleteBasicBlock(block);
-                    }
-                }
+//                LLVMValueRef firstInst = LLVMGetFirstInstruction(block);
+//                if (firstInst != null &&
+//                        LLVMGetInstructionOpcode(firstInst) == LLVMRet &&
+//                        LLVMGetNextInstruction(firstInst) == null) {
+//
+//                    // 如果有多个前驱，将ret指令复制到每个前驱块
+//                    for (LLVMBasicBlockRef pred : predecessors.get(block)) {
+//                        LLVMValueRef predTerminator = LLVMGetBasicBlockTerminator(pred);
+//                        if (predTerminator != null &&
+//                                LLVMGetInstructionOpcode(predTerminator) == LLVMBr) {
+//
+//                            // 克隆ret指令到前驱块
+//                            LLVMPositionBuilderBefore(builder, predTerminator);
+//                            LLVMValueRef clonedRet;
+//                            if (LLVMGetNumOperands(firstInst) > 0) {
+//                                clonedRet = LLVMBuildRet(builder, LLVMGetOperand(firstInst, 0));
+//                            } else {
+//                                clonedRet = LLVMBuildRetVoid(builder);
+//                            }
+//                            LLVMInstructionEraseFromParent(predTerminator);
+//                            changed = true;
+//                        }
+//                    }
+//
+//                    // 如果ret指令已被复制到所有前驱，且当前块不是入口块，则可以删除当前块
+//                    if (!blocksEqual(block, LLVMGetFirstBasicBlock(function))) {
+//                        LLVMDeleteBasicBlock(block);
+//                        System.out.println("ret指令已被复制到所有前驱，且当前块不是入口块，则可以删除当前块");
+//                    }
+//                }
 
                 block = LLVMGetNextBasicBlock(block);
             }
