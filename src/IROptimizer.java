@@ -1273,6 +1273,7 @@ public class IROptimizer {
                                         Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors) {
         boolean changed = false;
         LLVMBuilderRef builder = LLVMCreateBuilderInContext(LLVMGetModuleContext(module));
+        dumpCurrentIR("！！！！！合并冗余跳转之前的IR！！！！！");
 
         try {
             LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
@@ -1309,6 +1310,7 @@ public class IROptimizer {
                         // 删除当前块
                         LLVMDeleteBasicBlock(block);
                         changed = true;
+                        dumpCurrentIR("！！！！！合并冗余跳转后IR！！！！！");
                     }
                 }
 

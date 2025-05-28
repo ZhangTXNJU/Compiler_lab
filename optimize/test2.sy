@@ -1,29 +1,14 @@
-int global_var = 1;
-
-
-
+int global_c = 0;
 int main() {
-
-    int num = 1;
-
-    int c = num;
-
+    global_c = 15;
     int i = 0;
-
-    if (i > c) {
-
-        num = num + 1;
-
+    while (i < 5) {
+        global_c = global_c + i;
         i = i + 1;
-
-    } else {
-
-        num = num + 1;
-
-        i = i + 1;
-
     }
-
-    return num * num + c;
-
+    if (global_c > 20) {
+        return 1;
+    } else {
+        return 0;
+    }
 }

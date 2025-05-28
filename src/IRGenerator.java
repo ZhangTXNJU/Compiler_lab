@@ -188,6 +188,46 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         return null;
     }
 
+//    @Override
+//    public Value visitVarDef(SysYParser.VarDefContext ctx) {
+//        printDebugInfo(ctx);
+//        String varName = ctx.IDENT().getText();
+//        Value value;
+//
+//        boolean isGlobal = builder.getInsertionBlock().isNone();
+//
+//        if (isGlobal) {
+//            Option<AddressSpace> addressSpace = Option.empty();
+//            Result<GlobalVariable, AssertionError> result =
+//                    mod.addGlobalVariable(varName, i32, addressSpace);
+//
+//            try {
+//                GlobalVariable globalVar = result.unwrap();
+//                value = globalVar;
+//
+//                if (ctx.ASSIGN() != null) {
+//                    Value initVal = visit(ctx.initVal());
+//                    if (initVal instanceof Constant) {
+//                        globalVar.setInitializer((Constant)initVal);
+//                    }
+//                } else {
+//                    globalVar.setInitializer(i32.getConstantNull());
+//                }
+//                globalVars.put(varName, value);
+//            } catch (AssertionError e) {
+//                throw new RuntimeException("Failed to create global variable: " + varName, e);
+//            }
+//        } else {
+//            value = builder.buildAlloca(i32, Option.of(varName));
+//            if (ctx.ASSIGN() != null) {
+//                Value initVal = visit(ctx.initVal());
+//                builder.buildStore(value, initVal);
+//            }
+//            currentScope.declare(varName, value);  // 使用作用域声明局部变量
+//        }
+//        return value;
+//    }
+
     @Override
     public Value visitVarDef(SysYParser.VarDefContext ctx) {
         printDebugInfo(ctx);
@@ -206,9 +246,28 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                 value = globalVar;
 
                 if (ctx.ASSIGN() != null) {
-                    Value initVal = visit(ctx.initVal());
-                    if (initVal instanceof Constant) {
-                        globalVar.setInitializer((Constant)initVal);
+                    // 检查是否是负数表达式
+                    if (ctx.initVal().exp().unaryOp() != null &&
+                            ctx.initVal().exp().unaryOp().MINUS() != null &&
+                            ctx.initVal().exp().exp(0).number() != null) {
+
+                        // 获取数值
+                        String numText = ctx.initVal().exp().exp(0).number().INTEGER_CONST().getText();
+                        try {
+                            // 使用long解析再转换为int，确保处理边界值
+                            long longValue = Long.decode(numText);
+                            // 对于负数，直接取负
+                            longValue = -longValue;
+                            Constant constVal = i32.getConstant((int)longValue, false);
+                            globalVar.setInitializer(constVal);
+                        } catch (NumberFormatException e) {
+                            throw new RuntimeException("Invalid number format: " + numText);
+                        }
+                    } else {
+                        Value initVal = visit(ctx.initVal());
+                        if (initVal instanceof Constant) {
+                            globalVar.setInitializer((Constant)initVal);
+                        }
                     }
                 } else {
                     globalVar.setInitializer(i32.getConstantNull());
@@ -218,12 +277,13 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                 throw new RuntimeException("Failed to create global variable: " + varName, e);
             }
         } else {
+            // 局部变量处理保持不变
             value = builder.buildAlloca(i32, Option.of(varName));
             if (ctx.ASSIGN() != null) {
                 Value initVal = visit(ctx.initVal());
                 builder.buildStore(value, initVal);
             }
-            currentScope.declare(varName, value);  // 使用作用域声明局部变量
+            currentScope.declare(varName, value);
         }
         return value;
     }

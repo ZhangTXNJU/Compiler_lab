@@ -1,18 +1,9 @@
-int z1 = 10;
-int z2 = 10;
+int k = 2;
 
-int main(){
-int y1 = z1/2;
-int y2 = z2/2;
-int max = 5;
-int i = 0;
-int count = i;
-while(i<max){
-int x1 = y1 *4;
-int x2 = y2 *4;
-i = i + 1;
-count = count + x1 + x2;
+int main() {
+if( k < 0) {
+return 0;
 }
-return count;
-
+    int x = k  + 1;
+    return x + k;
 }
