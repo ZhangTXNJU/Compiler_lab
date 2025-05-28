@@ -68,6 +68,46 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         return null;
     }
 
+
+
+//    @Override
+//    public Value visitConstDef(SysYParser.ConstDefContext ctx) {
+//        printDebugInfo(ctx);
+//        String constName = ctx.IDENT().getText();
+//        Value value;
+//
+//        boolean isGlobal = builder.getInsertionBlock().isNone();
+//
+//        if (isGlobal) {
+//            Option<AddressSpace> addressSpace = Option.empty();
+//            Result<GlobalVariable, AssertionError> result =
+//                    mod.addGlobalVariable(constName, i32, addressSpace);
+//
+//            try {
+//                GlobalVariable globalVar = result.unwrap();
+//                value = globalVar;
+//
+//                Value initVal = visit(ctx.constInitVal());
+//                if (initVal instanceof Constant) {
+//                    globalVar.setInitializer((Constant)initVal);
+//                } else {
+//                    throw new RuntimeException("Constant initializer required for const variable: " + constName);
+//                }
+//                globalVars.put(constName, value);
+//            } catch (AssertionError e) {
+//                throw new RuntimeException("Failed to create global constant: " + constName, e);
+//            }
+//        } else {
+//            // 局部常量使用普通的局部变量分配
+//            value = builder.buildAlloca(i32, Option.of(constName));
+//            Value initVal = visit(ctx.constInitVal());
+//            builder.buildStore(value, initVal);
+//            currentScope.declare(constName, value);
+//        }
+//        return value;
+//    }
+
+
     @Override
     public Value visitConstDef(SysYParser.ConstDefContext ctx) {
         printDebugInfo(ctx);
@@ -85,18 +125,42 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
                 GlobalVariable globalVar = result.unwrap();
                 value = globalVar;
 
+                // 获取初始值
                 Value initVal = visit(ctx.constInitVal());
+
+                // 如果是负数表达式，需要计算出常量值
+                if (ctx.constInitVal().constExp().exp().unaryOp() != null &&
+                        ctx.constInitVal().constExp().exp().unaryOp().MINUS() != null) {
+
+                    // 获取数值
+                    String numText = ctx.constInitVal().constExp().exp().exp(0).number().INTEGER_CONST().getText();
+                    try {
+                        // 使用long解析再转换为int，确保处理边界值
+                        long longValue = Long.decode(numText);
+                        // 对于负数，直接取负
+                        longValue = -longValue;
+                        Constant constVal = i32.getConstant((int)longValue, false);
+                        globalVar.setInitializer(constVal);
+                        globalVars.put(constName, value);
+                        return value;
+                    } catch (NumberFormatException e) {
+                        throw new RuntimeException("Invalid number format: " + numText);
+                    }
+                }
+
+                // 处理其他情况
                 if (initVal instanceof Constant) {
                     globalVar.setInitializer((Constant)initVal);
                 } else {
                     throw new RuntimeException("Constant initializer required for const variable: " + constName);
                 }
                 globalVars.put(constName, value);
+
             } catch (AssertionError e) {
                 throw new RuntimeException("Failed to create global constant: " + constName, e);
             }
         } else {
-            // 局部常量使用普通的局部变量分配
+            // 局部常量处理保持不变
             value = builder.buildAlloca(i32, Option.of(constName));
             Value initVal = visit(ctx.constInitVal());
             builder.buildStore(value, initVal);
@@ -104,7 +168,6 @@ public class IRGenerator extends SysYParserBaseVisitor<Value> implements AutoClo
         }
         return value;
     }
-
 
     @Override
     public Value visitConstInitVal(SysYParser.ConstInitValContext ctx) {

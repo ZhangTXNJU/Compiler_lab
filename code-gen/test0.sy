@@ -1,4 +1,4 @@
-int global_var = 1;
+const int global_var = -2147483648;
 
 
 

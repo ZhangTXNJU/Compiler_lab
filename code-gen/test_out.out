@@ -1,33 +1,21 @@
 ; ModuleID = 'module'
 source_filename = "module"
 
-@z1 = global i32 10
+@k = external global i32
 
 define i32 @main() {
 entry:
-  %i = alloca i32, align 4
-  store i32 0, i32* %i, align 4
-  %count = alloca i32, align 4
-  store i32 0, i32* %count, align 4
-  br label %whileCond
-
-whileCond:                                        ; preds = %whileBody, %entry
-  %i_val1 = load i32, i32* %i, align 4
-  %cmp_ = icmp slt i32 %i_val1, 5
+  %k_val = load i32, i32* @k, align 4
+  %cmp_ = icmp sgt i32 %k_val, 0
   %cond_ = zext i1 %cmp_ to i32
-  %cond_2 = icmp ne i32 %cond_, 0
-  br i1 %cond_2, label %whileBody, label %whileNext
+  %cond_1 = icmp ne i32 %cond_, 0
+  br i1 %cond_1, label %if_true_, label %if_false_
 
-whileBody:                                        ; preds = %whileCond
-  %i_val4 = load i32, i32* %i, align 4
-  %tmp_5 = add i32 %i_val4, 1
-  store i32 %tmp_5, i32* %i, align 4
-  %count_val = load i32, i32* %count, align 4
-  %tmp_6 = add i32 %count_val, 20
-  store i32 %tmp_6, i32* %count, align 4
-  br label %whileCond
+if_true_:                                         ; preds = %entry
+  ret i32 0
 
-whileNext:                                        ; preds = %whileCond
-  %count_val7 = load i32, i32* %count, align 4
-  ret i32 %count_val7
+if_false_:                                        ; preds = %entry
+  store i32 2, i32* @k, align 4
+  %k_val2 = load i32, i32* @k, align 4
+  ret i32 %k_val2
 }
