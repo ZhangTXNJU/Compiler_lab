@@ -1172,7 +1172,6 @@ public class IROptimizer {
                 }
                 block = LLVMGetNextBasicBlock(block);
             }
-
             // 清理PHI节点中对目标块的引用
             cleanupPhiReferences(targetBlock, function);
 
