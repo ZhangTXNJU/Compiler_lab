@@ -21,8 +21,8 @@ public class IROptimizer {
 
     // 全局常量缓存
     private final Map<LLVMValueRef, ConstantValue> globalConstants = new HashMap<>();
-    private final Map<LLVMValueRef, Set<LLVMBasicBlockRef>> globalVarModifiedInBlocks = new HashMap<>();
-    private final Map<LLVMValueRef, LLVMValueRef> globalVarInitialValues = new HashMap<>();
+//    private final Map<LLVMValueRef, Set<LLVMBasicBlockRef>> globalVarModifiedInBlocks = new HashMap<>();
+//    private final Map<LLVMValueRef, LLVMValueRef> globalVarInitialValues = new HashMap<>();
 
 
     // 变量使用统计
@@ -236,7 +236,7 @@ public class IROptimizer {
 
 
         dumpCurrentIR("Initial IR");
-        cleanupModule(module);
+        //cleanupModule(module);
         boolean changed;
         do {
             changed = false;
