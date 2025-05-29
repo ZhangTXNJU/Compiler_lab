@@ -267,7 +267,41 @@ public class IROptimizer {
         } while (changed);
 
         addMissingTerminators();
+
+
+        do {
+            changed = false;
+
+            // 执行常量传播优化
+            constantPropagationPass();
+
+            // 执行死代码消除
+            if (module != null && !module.isNull()) {
+                deadCodeEliminationPass();
+            }
+
+            // 执行未使用变量消除
+            unusedVariableEliminationPass();
+
+            // 合并无条件跳转基本块
+            LLVMValueRef function = LLVMGetFirstFunction(module);
+            while (function != null) {
+                if (LLVMGetFirstBasicBlock(function) != null) {
+                    changed |= mergeUnconditionalJumpBlocks(function);
+                }
+                function = LLVMGetNextFunction(function);
+            }
+
+            // 检查IR是否发生变化
+            changed = checkIRChanged();
+
+        } while (changed);
+
         // 保存优化后的IR
+
+
+
+        dumpCurrentIR("finally");
         LLVMPrintModuleToFile(module, outputPath, (ByteBuffer) null);
         System.out.println("优化完成，结果已保存到: " + outputPath);
     }

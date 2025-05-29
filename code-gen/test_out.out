@@ -1,36 +1,208 @@
 ; ModuleID = 'module'
 source_filename = "module"
 
+@INT_MAX = global i32 2147483647
+@INT_MIN = global i32 -2147483648
+
 define i32 @main() {
 entry:
   %a = alloca i32, align 4
-  store i32 0, i32* %a, align 4
+  store i32 2147483647, i32* %a, align 4
+  %b = alloca i32, align 4
+  store i32 1, i32* %b, align 4
+  %c = alloca i32, align 4
+  store i32 -1, i32* %c, align 4
+  %counter = alloca i32, align 4
+  store i32 0, i32* %counter, align 4
+  %result = alloca i32, align 4
+  store i32 0, i32* %result, align 4
   br label %whileCond
 
-whileCond:                                        ; preds = %whileBody, %entry
-  %a_val = load i32, i32* %a, align 4
-  %cmp_ = icmp slt i32 %a_val, 3
+whileCond:                                        ; preds = %if_next_84, %entry
+  %counter_val = load i32, i32* %counter, align 4
+  %cmp_ = icmp slt i32 %counter_val, 5
   %cond_ = zext i1 %cmp_ to i32
   %cond_1 = icmp ne i32 %cond_, 0
   br i1 %cond_1, label %whileBody, label %whileNext
 
 whileBody:                                        ; preds = %whileCond
-  %a_val2 = load i32, i32* %a, align 4
-  %tmp_ = add i32 %a_val2, 1
-  store i32 %tmp_, i32* %a, align 4
-  br label %whileCond
+  %a_val = load i32, i32* %a, align 4
+  %b_val = load i32, i32* %b, align 4
+  %tmp_ = add i32 %a_val, %b_val
+  %cmp_3 = icmp sgt i32 %tmp_, 2147483647
+  %cond_4 = zext i1 %cmp_3 to i32
+  %cond_5 = icmp ne i32 %cond_4, 0
+  br i1 %cond_5, label %if_true_, label %if_next_
 
 whileNext:                                        ; preds = %whileCond
-  %a_val3 = load i32, i32* %a, align 4
-  %cmp_4 = icmp sgt i32 %a_val3, 0
-  %cond_5 = zext i1 %cmp_4 to i32
-  %cond_6 = icmp ne i32 %cond_5, 0
-  br i1 %cond_6, label %if_true_, label %if_false_
+  %result_val92 = load i32, i32* %result, align 4
+  %tmp_94 = add i32 %result_val92, 2147483647
+  %cmp_95 = icmp eq i32 %tmp_94, 0
+  %cond_96 = zext i1 %cmp_95 to i32
+  %cond_97 = icmp ne i32 %cond_96, 0
+  br i1 %cond_97, label %if_true_98, label %if_false_100
 
-if_true_:                                         ; preds = %whileNext
-  ret i32 0
+if_true_:                                         ; preds = %whileBody
+  %result_val = load i32, i32* %result, align 4
+  %tmp_6 = sub i32 %result_val, 10
+  store i32 %tmp_6, i32* %result, align 4
+  %c_val = load i32, i32* %c, align 4
+  %tmp_7 = add i32 %c_val, 1
+  store i32 %tmp_7, i32* %c, align 4
+  br label %if_next_
 
-if_false_:                                        ; preds = %whileNext
-  store i32 2, i32* %a, align 4
-  ret i32 1
+if_next_:                                         ; preds = %if_true_, %whileBody
+  %a_val8 = load i32, i32* %a, align 4
+  %tmp_9 = mul i32 %a_val8, 2
+  %cond_10 = icmp sle i32 %tmp_9, -2147483648
+  %cond_11 = zext i1 %cond_10 to i32
+  %cond_12 = icmp ne i32 %cond_11, 0
+  br i1 %cond_12, label %if_true_13, label %if_next_14
+
+if_true_13:                                       ; preds = %if_next_
+  %result_val15 = load i32, i32* %result, align 4
+  %tmp_16 = sdiv i32 %result_val15, 2
+  store i32 %tmp_16, i32* %result, align 4
+  br label %if_next_14
+
+if_next_14:                                       ; preds = %if_true_13, %if_next_
+  %c_val17 = load i32, i32* %c, align 4
+  %cmp_18 = icmp ne i32 %c_val17, 0
+  %cond_19 = zext i1 %cmp_18 to i32
+  %cond_20 = icmp ne i32 %cond_19, 0
+  br i1 %cond_20, label %if_true_21, label %if_next_22
+
+if_true_21:                                       ; preds = %if_next_14
+  %result_val23 = load i32, i32* %result, align 4
+  %c_val24 = load i32, i32* %c, align 4
+  %tmp_25 = srem i32 %result_val23, %c_val24
+  %cmp_26 = icmp eq i32 %tmp_25, 0
+  %cond_27 = zext i1 %cmp_26 to i32
+  %cond_28 = icmp ne i32 %cond_27, 0
+  br i1 %cond_28, label %if_true_29, label %if_false_
+
+if_next_22:                                       ; preds = %if_next_30, %if_next_14
+  %b_val43 = load i32, i32* %b, align 4
+  %tmp_44 = mul i32 %b_val43, 0
+  %result_val45 = load i32, i32* %result, align 4
+  %cmp_46 = icmp eq i32 %tmp_44, %result_val45
+  %cond_47 = zext i1 %cmp_46 to i32
+  %cond_48 = icmp ne i32 %cond_47, 0
+  br i1 %cond_48, label %if_true_49, label %if_next_50
+
+if_true_29:                                       ; preds = %if_true_21
+  %result_val31 = load i32, i32* %result, align 4
+  %tmp_32 = add i32 %result_val31, 1
+  store i32 %tmp_32, i32* %result, align 4
+  br label %if_next_30
+
+if_next_30:                                       ; preds = %if_next_40, %if_true_29
+  br label %if_next_22
+
+if_false_:                                        ; preds = %if_true_21
+  %result_val33 = load i32, i32* %result, align 4
+  %c_val34 = load i32, i32* %c, align 4
+  %tmp_35 = sdiv i32 %result_val33, %c_val34
+  %cmp_36 = icmp slt i32 %tmp_35, -5
+  %cond_37 = zext i1 %cmp_36 to i32
+  %cond_38 = icmp ne i32 %cond_37, 0
+  br i1 %cond_38, label %if_true_39, label %if_next_40
+
+if_true_39:                                       ; preds = %if_false_
+  %result_val41 = load i32, i32* %result, align 4
+  %tmp_42 = mul i32 %result_val41, 2
+  store i32 %tmp_42, i32* %result, align 4
+  br label %if_next_40
+
+if_next_40:                                       ; preds = %if_true_39, %if_false_
+  br label %if_next_30
+
+if_true_49:                                       ; preds = %if_next_22
+  %result_val51 = load i32, i32* %result, align 4
+  %tmp_52 = add i32 %result_val51, 1
+  store i32 %tmp_52, i32* %result, align 4
+  br label %if_next_50
+
+if_next_50:                                       ; preds = %if_true_49, %if_next_22
+  %a_val53 = load i32, i32* %a, align 4
+  %b_val54 = load i32, i32* %b, align 4
+  %tmp_55 = sub i32 %a_val53, %b_val54
+  %cmp_57 = icmp sge i32 %tmp_55, 2147483647
+  %cond_58 = zext i1 %cmp_57 to i32
+  %cond_59 = icmp ne i32 %cond_58, 0
+  br i1 %cond_59, label %if_true_60, label %if_false_62
+
+if_true_60:                                       ; preds = %if_next_50
+  %result_val63 = load i32, i32* %result, align 4
+  %tmp_64 = sub i32 %result_val63, 100
+  store i32 %tmp_64, i32* %result, align 4
+  store i32 -1073741824, i32* %a, align 4
+  br label %if_next_61
+
+if_next_61:                                       ; preds = %if_next_75, %if_true_60
+  %counter_val78 = load i32, i32* %counter, align 4
+  %tmp_79 = mul i32 %counter_val78, 4
+  %cmp_80 = icmp sgt i32 %tmp_79, 7
+  %cond_81 = zext i1 %cmp_80 to i32
+  %cond_82 = icmp ne i32 %cond_81, 0
+  br i1 %cond_82, label %if_true_83, label %if_false_85
+
+if_false_62:                                      ; preds = %if_next_50
+  %c_val67 = load i32, i32* %c, align 4
+  %tmp_68 = mul i32 %c_val67, 3
+  %cond_71 = icmp sle i32 %tmp_68, -2147483643
+  %cond_72 = zext i1 %cond_71 to i32
+  %cond_73 = icmp ne i32 %cond_72, 0
+  br i1 %cond_73, label %if_true_74, label %if_next_75
+
+if_true_74:                                       ; preds = %if_false_62
+  %result_val76 = load i32, i32* %result, align 4
+  %tmp_77 = add i32 %result_val76, 5
+  store i32 %tmp_77, i32* %result, align 4
+  br label %if_next_75
+
+if_next_75:                                       ; preds = %if_true_74, %if_false_62
+  br label %if_next_61
+
+if_true_83:                                       ; preds = %if_next_61
+  %b_val86 = load i32, i32* %b, align 4
+  %tmp_87 = sub i32 %b_val86, 2
+  store i32 %tmp_87, i32* %b, align 4
+  br label %if_next_84
+
+if_next_84:                                       ; preds = %if_false_85, %if_true_83
+  %counter_val90 = load i32, i32* %counter, align 4
+  %tmp_91 = add i32 %counter_val90, 1
+  store i32 %tmp_91, i32* %counter, align 4
+  br label %whileCond
+
+if_false_85:                                      ; preds = %if_next_61
+  %c_val88 = load i32, i32* %c, align 4
+  %tmp_89 = add i32 %c_val88, 3
+  store i32 %tmp_89, i32* %c, align 4
+  br label %if_next_84
+
+if_true_98:                                       ; preds = %whileNext
+  %result_val101 = load i32, i32* %result, align 4
+  %tmp_102 = srem i32 %result_val101, 7
+  %tmp_103 = add i32 %tmp_102, 1
+  ret i32 %tmp_103
+
+if_false_100:                                     ; preds = %whileNext
+  %result_val105 = load i32, i32* %result, align 4
+  %cmp_106 = icmp slt i32 -2147483648, %result_val105
+  %cond_107 = zext i1 %cmp_106 to i32
+  %cond_108 = icmp ne i32 %cond_107, 0
+  br i1 %cond_108, label %if_true_109, label %if_false_111
+
+if_true_109:                                      ; preds = %if_false_100
+  %result_val112 = load i32, i32* %result, align 4
+  %tmp_114 = sub i32 %result_val112, -2147483648
+  %tmp_115 = mul i32 %tmp_114, 2
+  ret i32 %tmp_115
+
+if_false_111:                                     ; preds = %if_false_100
+  %result_val118 = load i32, i32* %result, align 4
+  %tmp_119 = add i32 1073741823, %result_val118
+  ret i32 %tmp_119
 }
