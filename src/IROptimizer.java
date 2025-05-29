@@ -236,7 +236,8 @@ public class IROptimizer {
 
 
         dumpCurrentIR("Initial IR");
-        //cleanupModule(module);
+        addMissingTerminators();
+        cleanupModule(module);
         boolean changed;
         do {
             changed = false;
@@ -775,8 +776,6 @@ public class IROptimizer {
 
 
     /// 添加常量传播阶段对于icmp,zext指令的处理
-
-
 
     private void handleZExtInstruction(LLVMValueRef inst, Map<LLVMValueRef, ConstantValue> vals) {
         LLVMValueRef operand = LLVMGetOperand(inst, 0);
@@ -1980,5 +1979,41 @@ private boolean mergeUnconditionalJumpBlocks(LLVMValueRef function) {
 
         return false;
     }
+
+    private void addMissingTerminators() {
+        System.out.println("\n=== 开始添加缺失的终结指令 ===");
+        LLVMValueRef function = LLVMGetFirstFunction(module);
+
+        while (function != null && !function.isNull()) {
+            LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
+
+            while (block != null && !block.isNull()) {
+                // 检查基本块是否有终结指令
+                LLVMValueRef lastInst = LLVMGetLastInstruction(block);
+                if (lastInst == null || !isTerminator(lastInst)) {
+                    System.out.println("为基本块添加 return 0");
+
+                    // 创建builder并定位到基本块末尾
+                    LLVMBuilderRef builder = LLVMCreateBuilder();
+                    LLVMPositionBuilderAtEnd(builder, block);
+
+                    // 创建return 0指令
+                    LLVMValueRef zero = LLVMConstInt(LLVMInt32Type(), 0, 0);
+                    LLVMBuildRet(builder, zero);
+
+                    LLVMDisposeBuilder(builder);
+                }
+                block = LLVMGetNextBasicBlock(block);
+            }
+            function = LLVMGetNextFunction(function);
+        }
+        System.out.println("=== 完成添加缺失的终结指令 ===\n");
+    }
+
+    // 辅助方法：检查是否是终结指令
+//    private boolean isTerminator(LLVMValueRef inst) {
+//        int opcode = LLVMGetInstructionOpcode(inst);
+//        return opcode == LLVMRet || opcode == LLVMBr;
+//    }
 
 }

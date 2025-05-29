@@ -1,9 +1,15 @@
-int k = 2;
+int main(){
+int a = 0;
 
-int main() {
-if( k < 0) {
-return 0;
+while(a<3){
+    a = a + 1;
 }
-    int x = k  + 1;
-    return x + k;
+
+if(a>0){
+
+} else {
+    a = 2;
+    return 1;
+}
+
 }
