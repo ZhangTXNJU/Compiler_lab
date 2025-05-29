@@ -626,6 +626,8 @@ public class IROptimizer {
 //            vals.put(pointer, constVal);
 //        }
 //    }
+
+
     private void handleStoreInstruction(LLVMValueRef store, Map<LLVMValueRef, ConstantValue> vals) {
         LLVMValueRef value = LLVMGetOperand(store, 0);
         LLVMValueRef pointer = LLVMGetOperand(store, 1);
@@ -1864,64 +1866,23 @@ private boolean mergeUnconditionalJumpBlocks(LLVMValueRef function) {
         return changed;
     }
 
-    private boolean removeEmptyBlocks(LLVMValueRef function) {
-        boolean changed = false;
-        Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors = new HashMap<>();
-        Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors = new HashMap<>();
-
-        // 构建CFG
-        buildCFG(function, predecessors, successors);
-
-        // 收集需要删除的空块
-        List<LLVMBasicBlockRef> blocksToRemove = new ArrayList<>();
-        LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
-
-        while (block != null && !block.isNull()) {
-            if (!blocksEqual(block, LLVMGetEntryBasicBlock(function)) && // 不是入口块
-                    isEmptyBlock(block)  // 是空块
-                    ) { // 有前驱块
-
-                blocksToRemove.add(block);
-            }
-            block = LLVMGetNextBasicBlock(block);
-        }
-
-        // 删除空块
-        for (LLVMBasicBlockRef emptyBlock : blocksToRemove) {
-            // 获取空块的唯一后继（如果有）
-            LLVMValueRef terminator = LLVMGetBasicBlockTerminator(emptyBlock);
-            LLVMBasicBlockRef successor = null;
-            if (terminator != null && LLVMGetInstructionOpcode(terminator) == LLVMBr) {
-                successor = LLVMGetSuccessor(terminator, 0);
-            }
-
-            // 重定向所有前驱到后继
-            if (successor != null) {
-                for (LLVMBasicBlockRef pred : predecessors.get(emptyBlock)) {
-                    LLVMValueRef predTerminator = LLVMGetBasicBlockTerminator(pred);
-                    if (predTerminator != null) {
-                        redirectTerminator(predTerminator, emptyBlock, successor);
-                    }
-                }
-            }
-
-            System.out.println("删除空基本块: " + getBlockName(emptyBlock));
-            LLVMDeleteBasicBlock(emptyBlock);
-            changed = true;
-        }
-
-        return changed;
-    }
-
-
 //    private boolean removeEmptyBlocks(LLVMValueRef function) {
 //        boolean changed = false;
+//        Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> predecessors = new HashMap<>();
+//        Map<LLVMBasicBlockRef, Set<LLVMBasicBlockRef>> successors = new HashMap<>();
+//
+//        // 构建CFG
+//        buildCFG(function, predecessors, successors);
+//
+//        // 收集需要删除的空块
 //        List<LLVMBasicBlockRef> blocksToRemove = new ArrayList<>();
 //        LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
-//        dumpCurrentIR("------执行removeEmptyBlocks前的IR------");
-//        // 收集空块
+//
 //        while (block != null && !block.isNull()) {
-//            if (!blocksEqual(block, LLVMGetEntryBasicBlock(function)) && isEmptyBlock(block)) {
+//            if (!blocksEqual(block, LLVMGetEntryBasicBlock(function)) && // 不是入口块
+//                    isEmptyBlock(block)  // 是空块
+//                    ) { // 有前驱块
+//
 //                blocksToRemove.add(block);
 //            }
 //            block = LLVMGetNextBasicBlock(block);
@@ -1929,38 +1890,79 @@ private boolean mergeUnconditionalJumpBlocks(LLVMValueRef function) {
 //
 //        // 删除空块
 //        for (LLVMBasicBlockRef emptyBlock : blocksToRemove) {
-//            // 获取空块的终结指令和后继块
+//            // 获取空块的唯一后继（如果有）
 //            LLVMValueRef terminator = LLVMGetBasicBlockTerminator(emptyBlock);
-//            if (terminator != null && !terminator.isNull()) {
-//                // 获取后继块
-//                LLVMBasicBlockRef successor = LLVMGetSuccessor(terminator, 0);
-//
-//                // 重定向所有前驱的终结指令到后继块
-//                LLVMValueRef predValue = LLVMGetFirstInstruction(emptyBlock);
-//                while (predValue != null && !predValue.isNull()) {
-//                    LLVMValueRef nextInst = LLVMGetNextInstruction(predValue);
-//                    if (LLVMIsABranchInst(predValue) != null ) {
-//                        // 更新分支指令的目标
-//                        for (int i = 0; i < LLVMGetNumSuccessors(predValue); i++) {
-//                            if (blocksEqual(LLVMGetSuccessor(predValue, i), emptyBlock)) {
-//                                LLVMSetSuccessor(predValue, i, successor);
-//                            }
-//                        }
-//                    }
-//                    predValue = nextInst;
-//                }
-//
-//                // 删除终结指令
-//                LLVMInstructionEraseFromParent(terminator);
+//            LLVMBasicBlockRef successor = null;
+//            if (terminator != null && LLVMGetInstructionOpcode(terminator) == LLVMBr) {
+//                successor = LLVMGetSuccessor(terminator, 0);
 //            }
 //
-//            // 删除基本块
+//            // 重定向所有前驱到后继
+//            if (successor != null) {
+//                for (LLVMBasicBlockRef pred : predecessors.get(emptyBlock)) {
+//                    LLVMValueRef predTerminator = LLVMGetBasicBlockTerminator(pred);
+//                    if (predTerminator != null) {
+//                        redirectTerminator(predTerminator, emptyBlock, successor);
+//                    }
+//                }
+//            }
+//
+//            System.out.println("删除空基本块: " + getBlockName(emptyBlock));
 //            LLVMDeleteBasicBlock(emptyBlock);
 //            changed = true;
 //        }
-//        dumpCurrentIR("------执行removeEmptyBlocks之后的IR------");
+//
 //        return changed;
 //    }
+
+
+    private boolean removeEmptyBlocks(LLVMValueRef function) {
+        boolean changed = false;
+        List<LLVMBasicBlockRef> blocksToRemove = new ArrayList<>();
+        LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
+        dumpCurrentIR("------执行removeEmptyBlocks前的IR------");
+        // 收集空块
+        while (block != null && !block.isNull()) {
+            if (!blocksEqual(block, LLVMGetEntryBasicBlock(function)) && isEmptyBlock(block)) {
+                blocksToRemove.add(block);
+            }
+            block = LLVMGetNextBasicBlock(block);
+        }
+
+        // 删除空块
+        for (LLVMBasicBlockRef emptyBlock : blocksToRemove) {
+            // 获取空块的终结指令和后继块
+            LLVMValueRef terminator = LLVMGetBasicBlockTerminator(emptyBlock);
+            if (terminator != null && !terminator.isNull()) {
+                // 获取后继块
+                LLVMBasicBlockRef successor = LLVMGetSuccessor(terminator, 0);
+
+                // 重定向所有前驱的终结指令到后继块
+                LLVMValueRef predValue = LLVMGetFirstInstruction(emptyBlock);
+                while (predValue != null && !predValue.isNull()) {
+                    LLVMValueRef nextInst = LLVMGetNextInstruction(predValue);
+                    if (LLVMIsABranchInst(predValue) != null ) {
+                        // 更新分支指令的目标
+                        for (int i = 0; i < LLVMGetNumSuccessors(predValue); i++) {
+                            if (blocksEqual(LLVMGetSuccessor(predValue, i), emptyBlock)) {
+                                LLVMSetSuccessor(predValue, i, successor);
+                            }
+                        }
+                    }
+                    predValue = nextInst;
+                }
+
+                // 删除终结指令
+                LLVMInstructionEraseFromParent(terminator);
+            }
+
+            // 删除基本块
+            LLVMDeleteBasicBlock(emptyBlock);
+            changed = true;
+        }
+        dumpCurrentIR("------执行removeEmptyBlocks之后的IR------");
+        return changed;
+    }
 
 
 
