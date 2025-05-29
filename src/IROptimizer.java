@@ -21,6 +21,9 @@ public class IROptimizer {
 
     // 全局常量缓存
     private final Map<LLVMValueRef, ConstantValue> globalConstants = new HashMap<>();
+    private final Map<LLVMValueRef, Set<LLVMBasicBlockRef>> globalVarModifiedInBlocks = new HashMap<>();
+    private final Map<LLVMValueRef, LLVMValueRef> globalVarInitialValues = new HashMap<>();
+
 
     // 变量使用统计
     private final Map<LLVMValueRef, Integer> variableDefCount = new HashMap<>();
@@ -108,7 +111,70 @@ public class IROptimizer {
         this.module = moduleRef;
 
         // 分析全局常量
-        analyzeGlobalConstants();
+        //analyzeGlobalConstants();
+        collectGlobalVariableInitialValues();
+    }
+
+    private void collectGlobalVariableInitialValues() {
+        System.out.println("\n=== 收集全局变量初始值 ===");
+        globalVarInitialValues.clear();
+        globalVarModifiedInBlocks.clear();
+
+        LLVMValueRef global = LLVMGetFirstGlobal(module);
+        while (global != null) {
+            String globalName = LLVMGetValueName(global).getString();
+            LLVMValueRef initializer = LLVMGetInitializer(global);
+
+            if (initializer != null && LLVMIsAConstantInt(initializer) != null) {
+                globalVarInitialValues.put(global, initializer);
+                globalVarModifiedInBlocks.put(global, new HashSet<>());
+                System.out.println("全局变量: " + globalName + " 初始值: " + LLVMConstIntGetSExtValue(initializer));
+            }
+
+            global = LLVMGetNextGlobal(global);
+        }
+    }
+
+    private boolean isGlobalVariableModifiedBefore(LLVMValueRef global, LLVMBasicBlockRef currentBlock, Set<LLVMBasicBlockRef> visited) {
+        if (visited.contains(currentBlock)) {
+            return false;
+        }
+        visited.add(currentBlock);
+
+        // 检查当前块是否修改了全局变量
+        if (globalVarModifiedInBlocks.get(global).contains(currentBlock)) {
+            return true;
+        }
+
+        // 获取并检查所有前驱块
+        LLVMValueRef terminator = LLVMGetFirstInstruction(currentBlock);
+        while (terminator != null && !terminator.isNull()) {
+            if (LLVMIsAPHINode(terminator) != null) {
+                // 通过PHI节点获取前驱块
+                int numIncoming = LLVMCountIncoming(terminator);
+                for (int i = 0; i < numIncoming; i++) {
+                    LLVMBasicBlockRef predBlock = LLVMGetIncomingBlock(terminator, i);
+                    if (isGlobalVariableModifiedBefore(global, predBlock, visited)) {
+                        return true;
+                    }
+                }
+            }
+            terminator = LLVMGetNextInstruction(terminator);
+        }
+
+        // 获取基本块的前驱
+        LLVMValueRef predValue = LLVMGetFirstInstruction(currentBlock);
+        while (predValue != null && !predValue.isNull()) {
+            LLVMBasicBlockRef predBlock = LLVMGetInstructionParent(predValue);
+            if (predBlock != null && !predBlock.isNull() && !blocksEqual(predBlock, currentBlock)) {
+                if (isGlobalVariableModifiedBefore(global, predBlock, visited)) {
+                    return true;
+                }
+            }
+            predValue = LLVMGetPreviousInstruction(predValue);
+        }
+
+        return false;
     }
 
     private void analyzeGlobalConstants() {
@@ -168,7 +234,7 @@ public class IROptimizer {
     public void optimize(String outputPath) {
         System.out.println("\n=== 开始IR优化 ===");
 
-        cleanupModule(module);
+
         dumpCurrentIR("Initial IR");
         boolean changed;
         do {
@@ -198,6 +264,7 @@ public class IROptimizer {
             changed = checkIRChanged();
 
         } while (changed);
+        //cleanupModule(module);
 
         // 保存优化后的IR
         LLVMPrintModuleToFile(module, outputPath, (ByteBuffer) null);
@@ -451,28 +518,75 @@ public class IROptimizer {
         return outVals;
     }
 
+//    private void handleStoreInstruction(LLVMValueRef store, Map<LLVMValueRef, ConstantValue> vals) {
+//        LLVMValueRef value = LLVMGetOperand(store, 0);
+//        LLVMValueRef pointer = LLVMGetOperand(store, 1);
+//
+//        ConstantValue constVal = getConstantValue(value, vals);
+//
+//        // 这里需要找到被存储到的变量（alloca指令）
+//        if (LLVMGetInstructionOpcode(pointer) == LLVMAlloca) {
+//            vals.put(pointer, constVal);
+//        }
+//    }
+
     private void handleStoreInstruction(LLVMValueRef store, Map<LLVMValueRef, ConstantValue> vals) {
         LLVMValueRef value = LLVMGetOperand(store, 0);
         LLVMValueRef pointer = LLVMGetOperand(store, 1);
 
-        ConstantValue constVal = getConstantValue(value, vals);
+        // 标记全局变量的修改
+        if (isGlobalValue(pointer)) {
+            LLVMBasicBlockRef currentBlock = LLVMGetInstructionParent(store);
+            globalVarModifiedInBlocks.get(pointer).add(currentBlock);
+        }
 
-        // 这里需要找到被存储到的变量（alloca指令）
+        ConstantValue constVal = getConstantValue(value, vals);
         if (LLVMGetInstructionOpcode(pointer) == LLVMAlloca) {
             vals.put(pointer, constVal);
         }
     }
 
+//    private void handleLoadInstruction(LLVMValueRef load, Map<LLVMValueRef, ConstantValue> vals) {
+//        LLVMValueRef pointer = LLVMGetOperand(load, 0);
+//
+//        // 检查是否是全局常量
+//        if (isGlobalValue(pointer)) {
+//            ConstantValue globalConst = getGlobalConstantValue(pointer);
+//            if (globalConst != null) {
+//                vals.put(load, globalConst);
+//                return;
+//            }
+//        }
+//
+//        // 检查局部变量
+//        if (vals.containsKey(pointer)) {
+//            vals.put(load, vals.get(pointer));
+//        } else {
+//            vals.put(load, ConstantValue.NAC);
+//        }
+//    }
+//
+
     private void handleLoadInstruction(LLVMValueRef load, Map<LLVMValueRef, ConstantValue> vals) {
         LLVMValueRef pointer = LLVMGetOperand(load, 0);
 
-        // 检查是否是全局常量
+        // 检查是否是全局变量
         if (isGlobalValue(pointer)) {
-            ConstantValue globalConst = getGlobalConstantValue(pointer);
-            if (globalConst != null) {
-                vals.put(load, globalConst);
-                return;
+            LLVMValueRef initialValue = globalVarInitialValues.get(pointer);
+            if (initialValue != null) {
+                // 检查在当前位置是否被修改过
+                LLVMBasicBlockRef currentBlock = LLVMGetInstructionParent(load);
+                Set<LLVMBasicBlockRef> visited = new HashSet<>();
+
+                if (!isGlobalVariableModifiedBefore(pointer, currentBlock, visited)) {
+                    // 如果没有被修改过，使用初始值
+                    long constVal = LLVMConstIntGetSExtValue(initialValue);
+                    vals.put(load, ConstantValue.createConstant(constVal));
+                    return;
+                }
             }
+            vals.put(load, ConstantValue.NAC);
+            return;
         }
 
         // 检查局部变量
@@ -482,6 +596,8 @@ public class IROptimizer {
             vals.put(load, ConstantValue.NAC);
         }
     }
+
+
 
     private void handleBinaryOperation(LLVMValueRef inst, Map<LLVMValueRef, ConstantValue> vals, int opcode) {
         LLVMValueRef lhs = LLVMGetOperand(inst, 0);
@@ -1634,7 +1750,7 @@ private boolean mergeUnconditionalJumpBlocks(LLVMValueRef function) {
         boolean changed = false;
         List<LLVMBasicBlockRef> blocksToRemove = new ArrayList<>();
         LLVMBasicBlockRef block = LLVMGetFirstBasicBlock(function);
-
+        dumpCurrentIR("------执行removeEmptyBlocks前的IR------");
         // 收集空块
         while (block != null && !block.isNull()) {
             if (!blocksEqual(block, LLVMGetEntryBasicBlock(function)) && isEmptyBlock(block)) {
@@ -1645,13 +1761,38 @@ private boolean mergeUnconditionalJumpBlocks(LLVMValueRef function) {
 
         // 删除空块
         for (LLVMBasicBlockRef emptyBlock : blocksToRemove) {
+            // 获取空块的终结指令和后继块
+            LLVMValueRef terminator = LLVMGetBasicBlockTerminator(emptyBlock);
+            if (terminator != null && !terminator.isNull()) {
+                // 获取后继块
+                LLVMBasicBlockRef successor = LLVMGetSuccessor(terminator, 0);
+
+                // 重定向所有前驱的终结指令到后继块
+                LLVMValueRef predValue = LLVMGetFirstInstruction(emptyBlock);
+                while (predValue != null && !predValue.isNull()) {
+                    LLVMValueRef nextInst = LLVMGetNextInstruction(predValue);
+                    if (LLVMIsABranchInst(predValue) != null ) {
+                        // 更新分支指令的目标
+                        for (int i = 0; i < LLVMGetNumSuccessors(predValue); i++) {
+                            if (blocksEqual(LLVMGetSuccessor(predValue, i), emptyBlock)) {
+                                LLVMSetSuccessor(predValue, i, successor);
+                            }
+                        }
+                    }
+                    predValue = nextInst;
+                }
+
+                // 删除终结指令
+                LLVMInstructionEraseFromParent(terminator);
+            }
+
+            // 删除基本块
             LLVMDeleteBasicBlock(emptyBlock);
             changed = true;
         }
-
+        dumpCurrentIR("------执行removeEmptyBlocks之后的IR------");
         return changed;
     }
-
     private boolean isEmptyBlock(LLVMBasicBlockRef block) {
         LLVMValueRef inst = LLVMGetFirstInstruction(block);
         if (inst == null || inst.isNull()) {

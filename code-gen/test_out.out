@@ -5,17 +5,7 @@ source_filename = "module"
 
 define i32 @main() {
 entry:
-  %k_val = load i32, i32* @k, align 4
-  %cmp_ = icmp sgt i32 %k_val, 0
-  %cond_ = zext i1 %cmp_ to i32
-  %cond_1 = icmp ne i32 %cond_, 0
-  br i1 %cond_1, label %if_true_, label %if_false_
-
-if_true_:                                         ; preds = %entry
-  ret i32 0
-
-if_false_:                                        ; preds = %entry
   store i32 2, i32* @k, align 4
-  %k_val2 = load i32, i32* @k, align 4
-  ret i32 %k_val2
+  %0 = load i32, i32* @k, align 4
+  ret i32 %0
 }
