@@ -70,8 +70,11 @@ public class Main {
 //            //generator.visit(tree);
 //            moduleRef = generator.getMod(tree).getRef();
 //        }
+
+
         IRGenerator generator = new IRGenerator(output);
-        moduleRef = generator.getMod(tree).getRef();
+
+
 
 
          // 这里需要从前面的步骤中获取实际的Module对象
@@ -83,8 +86,24 @@ public class Main {
 //            e.printStackTrace();
 //        }
 
+
+
+        moduleRef = generator.getMod(tree).getRef();
         IROptimizer optimizer = new IROptimizer(moduleRef);
         optimizer.optimize(output);
+
+
+
+
+
+
+//        Module test = generator.getMod(tree);
+//        // 创建优化器
+//        RISCVOptimize optimizer = new RISCVOptimize(test);
+//
+//        // 执行优化
+//        optimizer.optimize();
+//        optimizer.writeToFile(output);
 
     }
 }

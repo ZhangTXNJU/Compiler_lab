@@ -11,5 +11,4 @@ i = i + 1;
 count = count + x1;
 }
 return count;
-
 }
