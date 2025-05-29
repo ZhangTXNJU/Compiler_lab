@@ -234,9 +234,8 @@ public class IROptimizer {
     public void optimize(String outputPath) {
         System.out.println("\n=== 开始IR优化 ===");
 
-
         dumpCurrentIR("Initial IR");
-        addMissingTerminators();
+
         cleanupModule(module);
         boolean changed;
         do {
@@ -267,7 +266,7 @@ public class IROptimizer {
 
         } while (changed);
 
-
+        addMissingTerminators();
         // 保存优化后的IR
         LLVMPrintModuleToFile(module, outputPath, (ByteBuffer) null);
         System.out.println("优化完成，结果已保存到: " + outputPath);
@@ -1795,7 +1794,7 @@ private boolean mergeUnconditionalJumpBlocks(LLVMValueRef function) {
                 changed |= cleanupRedundantTerminators(function);
 
                 // 2. 删除空基本块
-                changed |= removeEmptyBlocks(function);
+               // changed |= removeEmptyBlocks(function);
 
                 function = LLVMGetNextFunction(function);
             }
